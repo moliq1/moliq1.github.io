@@ -7,7 +7,7 @@ import '../styles/reading.css';
 import ui from '../lib/ui.js?raw';
 import reader from '../lib/reader.js?raw';
 const { title, description = site.description, home = false } = Astro.props;
-const root = home ? '' : '/';
+const root = home ? '' : import.meta.env.BASE_URL;
 const nav = [
   ['home', '首页'],
   ['topics', '学习专题'],
@@ -22,7 +22,7 @@ const data = JSON.stringify({ topics, index }).replace(/</g, '\\u003c');
   <head>
     <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} /><meta name="color-scheme" content="light dark" />
-    <title>{title} · {site.name}</title><link rel="icon" href="/mo.svg" />
+    <title>{title} · {site.name}</title><link rel="icon" href={import.meta.env.BASE_URL + 'mo.svg'} />
     <script is:inline>
       try {
         if (localStorage.getItem('mo-theme') === 'dark') document.documentElement.dataset.theme = 'dark';

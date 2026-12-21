@@ -31,7 +31,7 @@ export const notes = Object.entries(files)
       throw new Error(
         path + ' 的文件名、标题、日期、连载信息、标签或专题有误，请检查 README 中的格式。',
       );
-    return [{ ...m, date, slug, href: '/notes/' + slug + '/', file }];
+    return [{ ...m, date, slug, href: import.meta.env.BASE_URL + 'notes/' + slug + '/', file }];
   })
   .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 export const index = notes.map(({ title, topic, slug, href, date, description, file, tags }) => ({

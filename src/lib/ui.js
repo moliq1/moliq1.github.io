@@ -3,7 +3,7 @@
     all = (s) => Array.from(document.querySelectorAll(s));
   const { index, topics } = JSON.parse($('#catalog').textContent),
     home = document.body.dataset.home === 'yes';
-  const root = home ? '' : '/',
+  const root = home ? '' : $('#nav a[data-nav=home]').getAttribute('href').split('#')[0],
     theme = $('#theme'),
     menu = $('#menu'),
     nav = $('#nav');
