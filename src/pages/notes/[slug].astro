@@ -1,0 +1,109 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import { notes } from '../../lib/notes';
+import { topics } from '../../lib/site';
+export function getStaticPaths() {
+  return notes.map((n) => ({ params: { slug: n.slug }, props: { slug: n.slug } }));
+}
+const note = notes.find((n) => n.slug === Astro.props.slug)!;
+const { Content, getHeadings } = note.file;
+const headings = getHeadings().filter((h) => [2, 3].includes(h.depth));
+const topic = topics.find((t) => t.id === note.topic)!;
+const series = note.series
+  ? notes
+      .filter((n) => n.topic === note.topic && n.series === note.series)
+      .sort((a, b) => (a.lesson ?? 0) - (b.lesson ?? 0))
+  : [];
+const pos = series.indexOf(note),
+  other = series[pos + 1] || series[pos - 1];
+const minutes = Math.max(
+  1,
+  Math.ceil((note.file.rawContent().match(/[\u3400-\u9fff]|[a-z0-9]+/gi)?.length ?? 0) / 305),
+);
+---
+
+<Base title={note.title} description={note.description ?? note.title}>
+  <div class="reading-progress" aria-hidden="true"></div>
+  <div class="wrap reading">
+    <article data-slug={note.slug}>
+      <div class="crumbs">
+        <a href={'/#archive/' + topic.id}>{topic.name}</a>{
+          note.series && (
+            <>
+              <span>/</span>
+              {note.series}
+              <span>/</span>第 {note.lesson} 课
+            </>
+          )
+        }
+      </div>
+      <h1>{note.title.split(/(?=与)/u).map((part) => <span>{part}</span>)}</h1>
+      <div class="byline">
+        <time datetime={note.date}
+          ><Icon name="calendar" size={16} />{note.date.replaceAll('-', '.')}</time
+        >
+        <span><Icon name="clock" size={16} />约 {minutes} 分钟</span>
+        <div class="size-controls" aria-label="正文字号">
+          <button data-size="-1" aria-label="减小字号">A−</button><button
+            data-size="1"
+            aria-label="增大字号">A+</button>
+        </div>
+      </div>
+      {
+        headings.length > 0 && (
+          <details class="compact-toc">
+            <summary>本页目录</summary>
+            {headings.map((h) => (
+              <a href={'#' + h.slug}>{h.text}</a>
+            ))}
+          </details>
+        )
+      }
+      <div class="prose"><Content /></div>
+      <div class="end-nav">
+        <a href={'/#archive/' + topic.id}><Icon name="list" size={18} />返回专题</a>
+        {
+          other && (
+            <a href={other.href}>
+              <>
+                <small>{other === series[pos + 1] ? '下一课' : '上一课'}</small>
+                <strong>{other.title}</strong>
+              </>
+            </a>
+          )
+        }
+      </div>
+    </article>
+    <aside aria-label="阅读导航">
+      {
+        series.length > 1 && (
+          <div class="lesson-list">
+            <strong>
+              <Icon name="book" size={18} />
+              {note.series}
+            </strong>
+            {series.map((n) => (
+              <a href={n.href} aria-current={n === note ? 'page' : undefined}>
+                <span>{String(n.lesson).padStart(2, '0')}</span>
+                {n.title.replace(/^Cordis 的/, '')}
+              </a>
+            ))}
+          </div>
+        )
+      }
+      {
+        headings.length > 0 && (
+          <div class="toc">
+            <strong>本页目录</strong>
+            {headings.map((h) => (
+              <a class:list={{ indent: h.depth === 3 }} href={'#' + h.slug}>
+                {h.text}
+              </a>
+            ))}
+          </div>
+        )
+      }
+    </aside>
+  </div>
+</Base>

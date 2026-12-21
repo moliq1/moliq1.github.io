@@ -1,0 +1,109 @@
+---
+const { id } = Astro.props;
+const fill = 'url(#wash-' + id + ')';
+const ticks = Array.from({ length: 7 }, (_, j) => (j + 1) / 8);
+---
+
+<svg
+  class="figure"
+  viewBox="0 0 180 104"
+  aria-hidden="true"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.2"
+  stroke-linejoin="round"
+  stroke-linecap="round"
+>
+  <defs>
+    <linearGradient id={'wash-' + id} x1=".1" x2=".75" y2="1">
+      <stop stop-color="var(--paper)"></stop><stop offset="1" stop-color="var(--tint)"></stop>
+    </linearGradient>
+  </defs>
+  {
+    id === 'llm' && (
+      <>
+        {[0, 1, 2].map((i) => (
+          <g transform={'translate(0 ' + (41 - i * 17) + ')'}>
+            <path d="M36 31l54-23 54 23v4L90 59 36 35Z" fill="var(--shade)" />
+            <path d="M36 31l54-23 54 23-54 24Z" fill={fill} />
+            {ticks.map((t) => (
+              <g stroke-width=".65" opacity=".57">
+                <path d={`M${36 + 54 * t} ${31 - 23 * t}l54 24M${144 - 54 * t} ${31 - 23 * t}l-54 24`} />
+              </g>
+            ))}
+            <path d="M90 55v4" />
+          </g>
+        ))}
+        <g stroke-width=".8" opacity=".72" stroke-dasharray="2.5 3">
+          <path d="M36 30V74M144 30V74M90 57V97" />
+        </g>
+      </>
+    )
+  }
+  {
+    id === 'agent' && (
+      <>
+        <path stroke-dasharray="3 3" opacity=".7" d="M89 10v84M21 60 89 22l70 38-70 34ZM21 60h138" />
+        {[
+          [36, 60],
+          [90, 21],
+          [144, 60],
+          [90, 85],
+        ].map(([x, y]) => (
+          <g>
+            <path d={`M90 54L${x} ${y}`} stroke-width="1.6" />
+            <circle cx={x} cy={y} r="12" fill={fill} />
+            <circle cx={x} cy={y} r="8.5" stroke-width=".75" />
+            <circle cx={x} cy={y} r="2.5" fill="currentColor" />
+          </g>
+        ))}
+        <path d="M90 32l23 12v23L90 79 67 67V44Z" fill="var(--tint)" />
+        <path d="m67 44 23 12 23-12-23-12Z" fill={fill} />
+        <path d="M90 56v23l23-12V44Z" fill="var(--shade)" />
+        {Array.from({ length: 6 }, (_, i) => (
+          <path stroke-width=".7" opacity=".65" d={`M${93 + i * 3.2} ${55 - i * 1.7}v22`} />
+        ))}
+      </>
+    )
+  }
+  {
+    id === 'papers' && (
+      <>
+        <g transform="translate(21 40) skewY(-17) scale(1 .59)">
+          {[2, 1, 0].map((i) => (
+            <g transform={`translate(${i * 7} ${i * 9})`}>
+              <path d="M14 0h84l14 13v81H14Z" fill={fill} stroke-width="1.5" />
+              <path d="M98 0v14h14M14 94h98" />
+            </g>
+          ))}
+          <path d="M27 15h41M27 22h53" stroke-width="2" />
+          <path d="M27 33h36v31H27Z" fill="var(--tint)" />
+          <path d="M30 56q5-19 11-8t10-3 9-7M30 58h30" />
+          {[34, 41, 48, 55, 62].map((y) => (
+            <path d={`M72 ${y}h26`} />
+          ))}
+          <path d="M27 74h71M27 81h52" />
+        </g>
+      </>
+    )
+  }
+  {
+    id === 'engineering' && (
+      <>
+        <g transform="translate(39 8) skewY(10)">
+          <path d="M2 4h99v68L92 78H-6V10Z" fill="var(--shade)" />
+          <path d="m-5 10 8-6h98l-9 6Z" fill="var(--paper)" />
+          <rect x="-6" y="10" width="98" height="68" rx="4" fill={fill} />
+          <path d="M-6 24h98m0 1 9-6M92 12l9-7" />
+          {[3, 9, 15].map((x) => (
+            <circle cx={x} cy="17" r="1.3" fill="currentColor" />
+          ))}
+          <path d="m29 39-13 11 13 10m25-21 13 11-13 10M47 35 36 65" stroke-width="2.6" />
+          {Array.from({ length: 10 }, (_, i) => (
+            <path stroke-width=".6" d={`M94 ${30 + 4 * i}l5-3`} />
+          ))}
+        </g>
+      </>
+    )
+  }
+</svg>
