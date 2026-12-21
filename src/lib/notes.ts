@@ -34,12 +34,13 @@ export const notes = Object.entries(files)
     return [{ ...m, date, slug, href: import.meta.env.BASE_URL + 'notes/' + slug + '/', file }];
   })
   .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
-export const index = notes.map(({ title, topic, slug, href, date, description, file, tags }) => ({
+export const index = notes.map(({ title, topic, slug, href, description, file, tags, series, lesson }) => ({
   title,
   topic,
   slug,
   href,
-  date,
+  series,
+  lesson,
   description,
   text: [
     title,

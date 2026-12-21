@@ -15,8 +15,9 @@ const series = note.series
       .filter((n) => n.topic === note.topic && n.series === note.series)
       .sort((a, b) => (a.lesson ?? 0) - (b.lesson ?? 0))
   : [];
-const pos = series.indexOf(note),
-  other = series[pos + 1] || series[pos - 1];
+const pos = series.indexOf(note);
+const previous = pos > 0 ? series[pos - 1] : undefined;
+const next = pos >= 0 ? series[pos + 1] : undefined;
 const minutes = Math.max(
   1,
   Math.ceil((note.file.rawContent().match(/[\u3400-\u9fff]|[a-z0-9]+/gi)?.length ?? 0) / 305),
@@ -40,9 +41,6 @@ const minutes = Math.max(
       </div>
       <h1>{note.title.split(/(?=与)/u).map((part) => <span>{part}</span>)}</h1>
       <div class="byline">
-        <time datetime={note.date}
-          ><Icon name="calendar" size={16} />{note.date.replaceAll('-', '.')}</time
-        >
         <span><Icon name="clock" size={16} />约 {minutes} 分钟</span>
         <div class="size-controls" aria-label="正文字号">
           <button data-size="-1" aria-label="减小字号">A−</button><button
@@ -50,6 +48,12 @@ const minutes = Math.max(
             aria-label="增大字号">A+</button>
         </div>
       </div>
+      {series.length > 1 && (
+        <details class="compact-toc compact-lessons">
+          <summary>课程目录 · 第 {note.lesson} / {series.length} 课</summary>
+          {series.map(n => <a href={n.href} aria-current={n === note ? 'page' : undefined}>第 {n.lesson} 课 · {n.title}</a>)}
+        </details>
+      )}
       {
         headings.length > 0 && (
           <details class="compact-toc">
@@ -63,16 +67,8 @@ const minutes = Math.max(
       <div class="prose"><Content /></div>
       <div class="end-nav">
         <a href={import.meta.env.BASE_URL + 'topics/' + topic.id + '/'}><Icon name="list" size={18} />返回专题</a>
-        {
-          other && (
-            <a href={other.href}>
-              <>
-                <small>{other === series[pos + 1] ? '下一课' : '上一课'}</small>
-                <strong>{other.title}</strong>
-              </>
-            </a>
-          )
-        }
+        {previous && <a rel="prev" href={previous.href}><small>← 上一课</small><strong>{previous.title}</strong></a>}
+        {next && <a rel="next" href={next.href}><small>下一课 →</small><strong>{next.title}</strong></a>}
       </div>
     </article>
     <aside aria-label="阅读导航">
@@ -83,12 +79,14 @@ const minutes = Math.max(
               <Icon name="book" size={18} />
               {note.series}
             </strong>
-            {series.map((n) => (
-              <a href={n.href} aria-current={n === note ? 'page' : undefined}>
-                <span>{String(n.lesson).padStart(2, '0')}</span>
-                {n.title.replace(/^Cordis 的/, '')}
-              </a>
-            ))}
+            <div class="lesson-links">
+              {series.map((n) => (
+                <a href={n.href} aria-current={n === note ? 'page' : undefined}>
+                  <span>{String(n.lesson).padStart(2, '0')}</span>
+                  {n.title}
+                </a>
+              ))}
+            </div>
           </div>
         )
       }

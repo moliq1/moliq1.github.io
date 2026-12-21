@@ -589,3 +589,20 @@ article th {
     margin: 0;
   }
 }
+
+/* Archive is organized by topic, not by publication date. */
+.archive-meta {
+  margin-left: auto;
+  flex: none;
+  color: var(--muted);
+  font-size: .85rem;
+}
+.archive li > a:first-child {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .archive li { display: flex; align-items: baseline; }
+}

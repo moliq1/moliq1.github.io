@@ -1,10 +1,10 @@
 # Mo Notes
 
-一个以中文写作为主的 Astro 静态网站，涵盖大模型原理、Agent 开发、论文研读和工程实践。Agent 开发专题收录两篇 Cordis 学习笔记。无广告、统计脚本或第三方字体请求。
+一个以中文写作为主的 Astro 静态网站，涵盖大模型原理、Agent 开发、论文研读和工程实践。Agent 开发专题收录 Cordis 快速入门与 DeepSeek Harness 十二课。无广告、统计脚本或第三方字体请求。
 
 ## 本地使用
 
-只想看设计时，直接在桌面浏览器中打开随附的 Mo-Notes.html 即可。它默认打开首页，支持浏览专题、站内搜索、两课切换及交互示例。修改源码后需重新生成快照。
+只想看设计时，直接在桌面浏览器中打开随附的 Mo-Notes.html 即可。它默认打开首页，支持浏览专题、站内搜索、课程切换及交互示例。修改源码后需重新生成快照。
 
 编辑和预览时，用 VS Code 打开包含 package.json 的 mo-notes 目录。在终端执行以下命令。推荐使用 Node.js 22.11 或更新的 22、24 LTS 版本。安装依赖需要联网。
 
@@ -34,9 +34,9 @@ draft: true
 正文从这里开始。
 ```
 
-同一专题的连载可参考 `src/notes/cordis-01.md` 和 `src/notes/cordis-02.md`，填写相同的 `series` 名称和从 1 开始的 `lesson` 序号。普通文章可同时省略这两个字段。
+同一专题的连载可参考 `src/notes/harness-01.md` 和 `src/notes/harness-02.md`，填写相同的 `series` 名称和从 1 开始的 `lesson` 序号。普通文章可同时省略这两个字段。
 
-只有显式设置 `draft: false` 才会生成文章并进入首页、搜索和归档。日期用带引号的 YYYY-MM-DD。二级和三级标题生成右侧目录。建议使用标准 Markdown 链接。公开图片可放在 public/images 中，在文章里使用 `![图片描述](/images/example.webp)`。
+只有显式设置 `draft: false` 才会生成文章并进入首页、搜索和归档。日期用带引号的 YYYY-MM-DD，仅用于内部排序，不在网页或搜索结果显示。二级和三级标题生成右侧目录。建议使用标准 Markdown 链接。公开图片可放在 public/images 中，在文章里使用 `![图片描述](/images/example.webp)`。
 
 | topic | 专题 |
 | --- | --- |

@@ -19,7 +19,6 @@ const root = import.meta.env.BASE_URL;
           <div class="note-meta">
             <a href={root + 'topics/' + note.topic + '/'}>{topics.find(t => t.id === note.topic)?.name}</a>
             {note.series && <span>{note.series} · 第 {note.lesson} 课</span>}
-            <time datetime={note.date}>{note.date}</time>
           </div>
           <h3><a href={note.href}>{note.title}</a></h3>
           {note.description && <p>{note.description}</p>}

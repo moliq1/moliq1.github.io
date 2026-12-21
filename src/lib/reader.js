@@ -101,6 +101,15 @@
       });
       progress.style.transform = 'scaleX(' + fraction + ')';
     }
+    const list = wrap.querySelector('.lesson-links');
+    const currentLesson = list?.querySelector('[aria-current="page"]');
+    if (list && currentLesson) {
+      const top = currentLesson.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      if (top < 0 || top + currentLesson.offsetHeight > list.clientHeight) {
+        const item = currentLesson.previousElementSibling || currentLesson;
+        list.scrollTop = item.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+      }
+    }
     const clean = new AbortController();
     release = () => clean.abort();
     for (const name of ['scroll', 'resize'])

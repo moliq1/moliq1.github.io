@@ -576,3 +576,20 @@ article details p {
 .prose .copy:hover {
   background: #ffffff36;
 }
+
+/* Keep the in-page outline visible even with a longer course. */
+.lesson-links {
+  max-height: min(36vh, 18rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+.crumbs { flex-wrap: wrap; }
+.end-nav { flex-wrap: wrap; }
+.end-nav a[rel] { flex: 1; min-width: 0; white-space: normal; }
+.end-nav a[rel="prev"] { text-align: left; }
+.end-nav a[rel="next"] { text-align: right; }
+.compact-lessons a[aria-current="page"] { color: var(--blue); font-weight: 600; }
+@media (max-width: 600px) {
+  .end-nav > a:first-child { flex-basis: 100%; }
+}

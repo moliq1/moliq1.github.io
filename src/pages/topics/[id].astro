@@ -7,11 +7,13 @@ export function getStaticPaths() {
 }
 const { topic } = Astro.props;
 const entries = notes.filter(n => n.topic === topic.id);
-const groups = [...new Set(entries.map(n => n.series))].map(name => {
-  const items = entries.filter(n => n.series === name);
-  if (name) items.sort((a, b) => a.lesson! - b.lesson!);
-  return { name, items };
-});
+const groups = [...new Set(entries.map(n => n.series))]
+  .map(name => {
+    const items = entries.filter(n => n.series === name);
+    if (name) items.sort((a, b) => a.lesson! - b.lesson!);
+    return { name, items };
+  })
+  .sort((a, b) => Number(Boolean(a.name)) - Number(Boolean(b.name)));
 ---
 
 <Base title={topic.name} description={topic.desc} section="topics">
@@ -22,14 +24,14 @@ const groups = [...new Set(entries.map(n => n.series))].map(name => {
     {groups.map(({ name, items }) => (
       <section>
         <div class="section-title">
-          <h2>{name ?? '独立笔记'}</h2>
-          <span>{items.length} 篇</span>
+          <h2>{name ?? (topic.id === 'agent' ? '快速入门与独立笔记' : '独立笔记')}</h2>
+          <span>{items.length} {name ? '课' : '篇'}</span>
         </div>
         <ol class="syllabus">
           {items.map(n => (
             <li>
               <a href={n.href}>
-                {n.lesson ? <span>第 {n.lesson} 课</span> : <time datetime={n.date}>{n.date}</time>}
+                {n.lesson && <span>第 {n.lesson} 课</span>}
                 <div>
                   <h3>{n.title}</h3>
                   {n.description && <p>{n.description}</p>}
