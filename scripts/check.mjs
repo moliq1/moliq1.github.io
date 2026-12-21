@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
-const base = process.env.MO_PAGES === '1' ? '/mo-notes-web/' : '/';
+const base = process.env.MO_BASE_PATH || '/';
 function checkPaths(page) {
   for (const [, url] of page.matchAll(/(?:\b(?:src|href)="|url\(["']?)(\/(?!\/)[^"')\s]*)/g)) {
     assert(url.startsWith(base), '路径没有包含站点前缀 ' + url);
@@ -24,9 +24,9 @@ for (const entry of index) {
   checkPaths(detail);
   for (const [, id] of detail.matchAll(/href="#([^"]+)"/g))
     assert(detail.includes('id="' + decodeURIComponent(id) + '"'), entry.slug + ' 找不到锚点 ' + id);
-  for (const [, href] of detail.matchAll(/href="(\/(?:mo-notes-web\/)?notes\/[^"]+)"/g))
+  for (const [, href] of detail.matchAll(/href="(\/[^"]+)"/g))
     assert(
-      index.some((note) => note.href === href),
+      !href.startsWith(base + "notes/") || index.some((note) => note.href === href),
       entry.slug + ' 引用了不存在的文章 ' + href,
     );
   const headings = Array.from(detail.matchAll(/<h[23] id="([^"]+)"/g), (m) => m[1]);

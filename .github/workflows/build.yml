@@ -1,4 +1,4 @@
-name: Build Astro
+name: Build and publish Mo Notes
 on:
   push:
     branches: [main]
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -23,66 +23,43 @@ jobs:
           node-version-file: '.nvmrc'
           cache: npm
       - run: npm ci
-      - name: Check EdgeOne (root)
+      - name: Verify EdgeOne root build
         run: npm run verify
-      - name: Check GitHub Pages (project path)
+      - name: Configure GitHub Pages path
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !github.event.repository.private
+        id: path
         env:
-          MO_PAGES: '1'
+          REPO_NAME: ${{ github.event.repository.name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ "$REPO_NAME" = "${OWNER}.github.io" ]; then
+            echo "base=/" >> "$GITHUB_OUTPUT"
+          else
+            echo "base=/${REPO_NAME}/" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify GitHub Pages build
+        if: steps.path.outcome == 'success'
+        env:
+          MO_BASE_PATH: ${{ steps.path.outputs.base }}
         run: npm run verify
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      - name: Upload Pages artifact
+        if: steps.path.outcome == 'success'
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
-          name: website
           path: dist/
-          if-no-files-found: error
-          retention-days: 1
 
-  publish:
-    needs: verify
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Check publishing setup
-        id: auth
-        env:
-          READY: ${{ secrets.MO_NOTES_PAGES_TOKEN != '' }}
-        run: |
-          echo "ready=$READY" >> "$GITHUB_OUTPUT"
-          if [ "$READY" != 'true' ]; then
-            echo "::warning::MO_NOTES_PAGES_TOKEN is missing. Skipping publication."
-          fi
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: website
-          path: site
-      - name: Validate public files
-        run: |
-          test -s site/index.html
-          test -z "$(find site -type l -print -quit)"
-          if find site -type f | grep -Ev '^site/(index\.html|mo\.svg|font-license\.txt|title\.otf|notes/[a-z0-9-]+/index\.html|images/([A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\.(png|jpg|jpeg|gif|svg|webp|avif|ico))$'; then
-            echo "::error::Unexpected file in publish directory"
-            exit 1
-          fi
-          touch site/.nojekyll
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        if: steps.auth.outputs.ready == 'true'
-        with:
-          repository: moliq1/mo-notes-web
-          ref: main
-          path: web
-          token: ${{ secrets.MO_NOTES_PAGES_TOKEN }}
-      - name: Update static website
-        if: steps.auth.outputs.ready == 'true'
-        working-directory: web
-        run: |
-          rsync -a --delete --exclude='/.git/' --exclude='/README.md' --exclude='/CNAME' ../site/ ./
-          git add -A
-          if git diff --cached --quiet; then
-            echo "Site unchanged"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Publish Mo Notes"
-          git push origin HEAD:main
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

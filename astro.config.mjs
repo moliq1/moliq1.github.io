@@ -1,5 +1,5 @@
 import { defineConfig } from 'astro/config';
-const base = process.env.MO_PAGES === '1' ? '/mo-notes-web/' : '/';
+const base = process.env.MO_BASE_PATH || '/';
 
 // Markdown may refer to other notes and public assets by their root paths.
 function prefixMarkdownLinks() {

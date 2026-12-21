@@ -58,13 +58,12 @@ draft: true
 
 ## 自动发布
 
-在私有仓库 `moliq1/mo-notes` 的 `main` 分支维护笔记。每次推送分别触发两个独立的发布流程。
+维护公开仓库 `moliq1/moliq1.github.io` 的 `main` 分支。每次推送分别触发两个独立的发布流程。
 
-- EdgeOne 读取 `edgeone.json`，在根路径构建。中国大陆网络使用默认域名时需要控制台生成的三小时预览链接。
-- GitHub Actions 先验证根路径版本，再用 `MO_PAGES=1 npm run verify` 验证子路径版本。只有 main 的推送和手动运行可以发布。公开仓库 [mo-notes-web](https://github.com/moliq1/mo-notes-web) 的 Pages 来源为 main 分支根目录，访问 [Mo Notes](https://moliq1.github.io/mo-notes-web/)。
+- EdgeOne 读取 `edgeone.json`，保持根路径构建。中国大陆网络使用默认域名时需要控制台生成的三小时预览链接。
+- GitHub Actions 验证网站，按仓库名称计算 Pages 部署路径，并通过官方 Pages artifact 自动发布。仓库 Pages 设置应选择 GitHub Actions。
+- 正式站点为 [Mo Notes](https://moliq1.github.io/) 。
 
-公开仓库只接收 dist 内通过清单检查的页面、图标、字体、许可文件和 images 下的图片，以及 .nojekyll。图片目录和文件名请用英文、数字、下划线或连字符。请勿在公开仓库手动维护站点文件。公开过的内容可能留在 Git 历史和缓存中。
-
-跨仓库发布使用私有仓库的 Actions secret `MO_NOTES_PAGES_TOKEN`。它是只针对 `moliq1/mo-notes-web` 的 fine-grained token，仅赋予 Contents 读写权限和默认的 Metadata 读取权限。到期前更新 secret，然后在 Actions 中手动运行 Build Astro 验证。不要把令牌放入文件、日志或 EdgeOne 环境变量。GitHub Actions 受账户免费额度限制。
+不需要跨仓库令牌或另外的发布仓库。公开仓库的源码、草稿及 Git 历史均可被他人查看。私密笔记、凭据与本地环境配置请存放在仓库外；`draft: true` 只影响网站构建。
 
 [EdgeOne 预览规则](https://makers.edgeone.link/document/domain-overview)
