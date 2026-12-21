@@ -1,7 +1,7 @@
 ---
 title: "Cordis 的设计思想与系统组装"
 date: "2026-12-17"
-description: "把一个 Agent 想成一家软件公司。换掉模型供应商时，哪些部门要跟着改？"
+description: "切换 DeepSeek 和离线模型时，为什么不用改 Agent 主循环？从一行 ctx.llm 调用看懂依赖注入。"
 topic: agent
 series: "Cordis 入门"
 lesson: 1

@@ -1,0 +1,45 @@
+---
+import Base from '../../layouts/Base.astro';
+import { topics } from '../../lib/site';
+import { notes } from '../../lib/notes';
+export function getStaticPaths() {
+  return topics.map(topic => ({ params: { id: topic.id }, props: { topic } }));
+}
+const { topic } = Astro.props;
+const entries = notes.filter(n => n.topic === topic.id);
+const groups = [...new Set(entries.map(n => n.series))].map(name => {
+  const items = entries.filter(n => n.series === name);
+  if (name) items.sort((a, b) => a.lesson! - b.lesson!);
+  return { name, items };
+});
+---
+
+<Base title={topic.name} description={topic.desc} section="topics">
+  <div class="wrap column">
+    <a class="back" href={import.meta.env.BASE_URL + 'topics/'}>← 技术专题</a>
+    <h1>{topic.name}</h1>
+    <p class="lead">{topic.desc}</p>
+    {groups.map(({ name, items }) => (
+      <section>
+        <div class="section-title">
+          <h2>{name ?? '独立笔记'}</h2>
+          <span>{items.length} 篇</span>
+        </div>
+        <ol class="syllabus">
+          {items.map(n => (
+            <li>
+              <a href={n.href}>
+                {n.lesson ? <span>第 {n.lesson} 课</span> : <time datetime={n.date}>{n.date}</time>}
+                <div>
+                  <h3>{n.title}</h3>
+                  {n.description && <p>{n.description}</p>}
+                </div>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+    {!entries.length && <p class="lead">这个专题还没有公开笔记。</p>}
+  </div>
+</Base>

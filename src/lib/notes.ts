@@ -43,6 +43,7 @@ export const index = notes.map(({ title, topic, slug, href, date, description, f
   description,
   text: [
     title,
+    file.frontmatter.series,
     topics.find((t) => t.id === topic)?.name,
     description,
     ...(tags ?? []),

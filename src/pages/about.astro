@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../lib/site';
+---
+
+<Base title="关于我" section="about">
+  <div class="wrap column about">
+    <h1>你好，我是 {site.author}。</h1>
+    <p>我是一名算法工程师，在这里整理 AI 学习笔记和工程实践。</p>
+    <p>我关心大模型如何工作，也喜欢从源码入手，看看一个 Agent 怎样调用工具、保留上下文，完成一次对话。</p>
+    <p>如果你也在读 Agent 框架的源码，可以从 <a href={import.meta.env.BASE_URL + 'topics/agent/'}>Agent 开发专题</a> 开始。</p>
+    <a href={site.github}>GitHub · @moliq1 ↗</a>
+  </div>
+</Base>

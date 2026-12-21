@@ -4,7 +4,7 @@
 
 ## 本地使用
 
-只想看设计时，直接在桌面浏览器中打开随附的 Mo-Notes.html 即可。它默认打开第一课，支持回到首页、站内搜索、两课切换及交互示例。修改源码后需重新生成快照。
+只想看设计时，直接在桌面浏览器中打开随附的 Mo-Notes.html 即可。它默认打开首页，支持浏览专题、站内搜索、两课切换及交互示例。修改源码后需重新生成快照。
 
 编辑和预览时，用 VS Code 打开包含 package.json 的 mo-notes 目录。在终端执行以下命令。推荐使用 Node.js 22.11 或更新的 22、24 LTS 版本。安装依赖需要联网。
 
@@ -50,10 +50,9 @@ draft: true
 ## 修改个人信息
 
 - src/lib/site.ts 控制站名、作者、简介、GitHub 链接和专题。
-- src/pages/index.astro 包含首页与关于我的文案。页面使用 #topics、#archive、#archive/agent 和 #about 等锚点，支持浏览器前进后退。
+- 首页展示最近六篇笔记。技术专题 `/topics/`、各专题目录（如 `/topics/agent/`）、笔记归档 `/archive/` 和关于我 `/about/` 均为独立静态页面。旧首页锚点会自动跳转到相应页面。
 - src/pages/notes/[slug].astro 是独立文章模板。src/styles/reading.css 控制文章样式，src/lib/reader.js 负责阅读进度、字号、示例和代码复制。
-- src/styles/site.css 控制颜色与布局。标题字体为 Noto Serif CJK SC 字形子集，授权附在 public/font-license.txt，其他文字使用系统字体。
-- src/lib/terrain.js 控制首页曲面。可暂停，遵循系统减少动态效果偏好。
+- src/styles/site.css 控制颜色与布局。站点使用系统字体。
 - 按 ⌘ K 或 Ctrl K 打开搜索，方向键选择，回车打开，Esc 关闭。
 
 ## 自动发布

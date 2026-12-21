@@ -1,12 +1,22 @@
 (() => {
   const $ = (s) => document.querySelector(s),
     all = (s) => Array.from(document.querySelectorAll(s));
-  const { index, topics } = JSON.parse($('#catalog').textContent),
-    home = document.body.dataset.home === 'yes';
-  const root = home ? '' : $('#nav a[data-nav=home]').getAttribute('href').split('#')[0],
-    theme = $('#theme'),
-    menu = $('#menu'),
-    nav = $('#nav');
+  const { index, topics } = JSON.parse($('#catalog').textContent);
+  const offline = document.body.hasAttribute('data-offline');
+  const root = $('[data-nav=home]').getAttribute('href');
+  const theme = $('#theme');
+  // Honor bookmarks from the first version of the site.
+  if (!offline && document.body.dataset.section === 'home') {
+    function redirectLegacy() {
+      const [section, id] = location.hash.slice(1).split('/');
+      if (section === 'archive' && topics.some(t => t.id === id))
+        location.replace(root + 'topics/' + id + '/');
+      else if (['topics', 'archive', 'about'].includes(section))
+        location.replace(root + section + '/');
+    }
+    redirectLegacy();
+    window.addEventListener('hashchange', redirectLegacy);
+  }
   const label = () => {
     theme.title = document.documentElement.dataset.theme === 'dark' ? '切换浅色模式' : '切换深色模式';
     theme.setAttribute('aria-label', theme.title);
@@ -20,91 +30,6 @@
     label();
   };
   label();
-  const setMenu = (on) => {
-    menu.setAttribute('aria-expanded', String(on));
-    nav.classList.toggle('open', on);
-  };
-  menu.onclick = () => setMenu(menu.getAttribute('aria-expanded') !== 'true');
-  document.addEventListener('click', (e) => {
-    if (!menu.contains(e.target)) setMenu(false);
-  });
-  const title = document.title;
-  function route() {
-    let [name, id = '', anchor = ''] = location.hash.slice(1).split('/');
-    const panel = $('#offline-reader');
-    if (panel && name === 'notes') {
-      const tmpl = all('template[data-entry]').find((t) => t.dataset.entry === id);
-      if (tmpl) {
-        for (const v of ['#homeView', '#aboutView', '#archiveView']) $(v).hidden = true;
-        if (panel.dataset.slug !== id) {
-          panel.replaceChildren(tmpl.content.cloneNode(true));
-          panel.dataset.slug = id;
-        }
-        panel.hidden = false;
-        for (const a of all('[data-nav]')) a.removeAttribute('aria-current');
-        $('[data-nav="archive"]').setAttribute('aria-current', 'page');
-        document.title = panel.querySelector('h1').textContent + ' · ' + title.split(' · ').pop();
-        window.dispatchEvent(new Event('mo-page'));
-        let h;
-        try {
-          h = anchor && document.getElementById(decodeURIComponent(anchor));
-        } catch {}
-        if (h && panel.contains(h)) h.scrollIntoView();
-        else window.scrollTo(0, 0);
-        return;
-      }
-    }
-    if (panel && !panel.hidden) {
-      panel.hidden = true;
-      panel.replaceChildren();
-      panel.dataset.slug = '';
-      window.dispatchEvent(new Event('mo-page'));
-    }
-    if (!home) name = 'archive';
-    if (!['archive', 'about', 'topics'].includes(name)) name = 'home';
-    if (!topics.some((t) => t.id === id)) id = '';
-    for (const a of all('[data-nav]')) {
-      if (a.dataset.nav === name) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
-    }
-    if (!home) return;
-    $('#homeView').hidden = !['home', 'topics'].includes(name);
-    $('#archiveView').hidden = name !== 'archive';
-    $('#aboutView').hidden = name !== 'about';
-    document.title =
-      name === 'archive'
-        ? (topics.find((t) => t.id === id)?.name ?? '笔记归档') + ' · ' + title
-        : name === 'about'
-          ? '关于我 · ' + title
-          : title;
-    if (name === 'archive') {
-      for (const a of all('[data-filter]'))
-        a.setAttribute('aria-current', a.dataset.filter === id ? 'true' : 'false');
-      let number = 0;
-      for (const n of all('[data-topic]')) {
-        n.hidden = !!id && n.dataset.topic !== id;
-        if (!n.hidden) number++;
-      }
-      $('#empty').hidden = number > 0;
-    }
-    if (name === 'topics') $('#topics').scrollIntoView({ block: 'start' });
-    else window.scrollTo(0, 0);
-  }
-  window.addEventListener('hashchange', route);
-  if ($('#offline-reader')) {
-    document.querySelector('.skip').onclick = (e) => {
-      e.preventDefault();
-      $('#main').focus();
-      window.scrollTo(0, 0);
-    };
-    document.addEventListener('click', (e) => {
-      const a = e.target.closest('a[href^="#notes/"]');
-      if (a && location.hash === a.hash) route();
-    });
-  }
-  if ($('#offline-reader') && !location.hash && document.body.dataset.start)
-    location.hash = document.body.dataset.start;
-  route();
   const dialog = $('#search'),
     input = $('#query'),
     results = $('#results');
@@ -124,10 +49,10 @@
       results.append(a);
     };
     for (const t of topics)
-      if (matches([t.name, t.desc, t.keywords].join(' ')))
-        put(t.name, root + '#archive/' + t.id, '专题');
+      if (index.some(n => n.topic === t.id) && matches([t.name, t.desc, t.keywords].join(' ')))
+        put(t.name, offline ? '#topics/' + t.id : root + 'topics/' + t.id + '/', '专题');
     for (const n of index)
-      if (matches(n.text)) put(n.title, $('#offline-reader') ? '#notes/' + n.slug : n.href, n.date);
+      if (matches(n.text)) put(n.title, offline ? '#notes/' + n.slug : n.href, n.date);
     if (!results.childElementCount) {
       const p = document.createElement('p');
       p.textContent = '没有找到匹配的专题或笔记';
@@ -135,7 +60,6 @@
     }
   }
   function show() {
-    setMenu(false);
     input.value = '';
     render();
     dialog.showModal();
@@ -154,7 +78,6 @@
       dialog.close();
   };
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') setMenu(false);
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       dialog.open ? dialog.close() : show();

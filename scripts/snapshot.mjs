@@ -1,30 +1,31 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-const data = (file, type) =>
-  'data:' + type + ';base64,' + readFileSync('dist/' + file).toString('base64');
-const html = readFileSync('dist/index.html', 'utf8');
-const { index } = JSON.parse(html.match(/<script id="catalog"[^>]*>(.*?)<\/script>/s)[1]);
-const pages = index
-  .map((n) => {
-    const markup = readFileSync('dist' + n.href + 'index.html', 'utf8').match(
-      /<main[^>]*>(.*?)<\/main>/s,
-    )[1];
-    const body = markup
-      .replaceAll('href="#', 'href="#notes/' + n.slug + '/')
-      .replaceAll('href="/#', 'href="#');
-    return '<template data-entry="' + n.slug + '">' + body + '</template>';
-  })
-  .join('');
-const start = index.find((n) => n.slug === 'cordis-01');
+import { Script } from 'node:vm';
+const read = file => readFileSync(file, 'utf8');
+const base = process.env.MO_BASE_PATH || '/';
+const html = read('dist/index.html');
+const { index, topics } = JSON.parse(html.match(/<script id="catalog"[^>]*>(.*?)<\/script>/s)[1]);
+const paths = [
+  '', 'topics', 'archive', 'about',
+  ...topics.map(t => 'topics/' + t.id),
+  ...index.map(n => 'notes/' + n.slug),
+];
+const pages = paths.map(path => {
+  const page = read('dist/' + (path ? path + '/' : '') + 'index.html');
+  const title = page.match(/<title>(.*?)<\/title>/s)[1].replaceAll('"', '&quot;');
+  const body = page.match(/<main[^>]*>(.*?)<\/main>/s)[1].replaceAll('href="#', 'href="#' + path + '/');
+  return '<template data-path="' + (path || 'home') + '" data-title="' + title + '">' + body + '</template>';
+}).join('');
+const code = [read('scripts/offline.js'), read('src/lib/reader.js')].join('\n');
+new Script(code);
 const out = html
-  .replace('<body ', start ? '<body data-start="notes/' + start.slug + '" ' : '<body ')
-  .replace('</main>', () => '<div id="offline-reader" hidden></div>' + pages + '</main>')
-  .replace(/href="\/notes\/([a-z0-9-]+)\/"/g, 'href="#notes/$1"')
-  .replaceAll('/title.otf', data('title.otf', 'font/otf'))
-  .replaceAll('/mo.svg', data('mo.svg', 'image/svg+xml'))
-  .replace(
-    '</head>',
-    '<!-- ' + readFileSync('dist/font-license.txt', 'utf8').replaceAll('--', '  ') + ' -->\n</head>',
-  );
+  .replace('<body ', '<body data-offline ')
+  .replace(/(<main[^>]*>).*?<\/main>/s, (_, tag) => tag + '</main>' + pages)
+  .replace('</body>', () => '<script>' + code + '</script></body>')
+  .replaceAll(base + 'mo.svg', 'data:image/svg+xml;base64,' + readFileSync('dist/mo.svg').toString('base64'))
+  .replace(/href="(\/[^"]*)"/g, (value, href) => {
+    const path = href.slice(base.length).replace(/\/$/, '');
+    return href.startsWith(base) && paths.includes(path) ? 'href="#' + (path || 'home') + '"' : value;
+  });
 if (/ (?:href|src)="\/|url\(\//.test(out))
   throw Error('发现尚未内嵌的资源，请用本地服务预览，或扩展快照脚本。');
 mkdirSync('.preview', { recursive: true });

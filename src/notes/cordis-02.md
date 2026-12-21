@@ -1,7 +1,7 @@
 ---
 title: "Cordis 的动态运行机制"
 date: "2026-12-17"
-description: "拔掉一个插件，观察哪些模块停下来，哪些还能工作，以及恢复时谁来收拾旧资源。"
+description: "卸载时钟插件和停掉整个工具服务有什么区别？跟着依赖图看 Cordis 如何暂停和恢复插件。"
 topic: agent
 series: "Cordis 入门"
 lesson: 2

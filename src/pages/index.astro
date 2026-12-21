@@ -1,121 +1,31 @@
 ---
 import Base from '../layouts/Base.astro';
-import Icon from '../components/Icon.astro';
-import Figure from '../components/Figure.astro';
 import { site, topics } from '../lib/site';
 import { notes } from '../lib/notes';
-import terrain from '../lib/terrain.js?raw';
+const root = import.meta.env.BASE_URL;
 ---
 
-<Base title={site.title} home>
-  <div id="homeView">
-    <section class="hero" id="home">
-      <div class="wrap heroInner">
-        <div class="hello">
-          <p class="kicker">你好，我是 {site.author}</p>
-          <h1><em>AI</em> 与技术笔记</h1>
-          <p class="intro">{site.description}</p>
-          <div class="actions">
-            <a class="btn primary" href="#topics"><Icon name="book" size={19} />浏览专题</a><a
-              class="btn"
-              href="#archive"><Icon name="list" size={19} />全部笔记</a
-            >
+<Base title={site.title} section="home">
+  <div class="wrap column">
+    <h1>{site.title}</h1>
+    <p class="lead">{site.description}</p>
+    <div class="section-title">
+      <h2>最新笔记</h2>
+      <a href={root + 'archive/'}>全部归档 →</a>
+    </div>
+    <ol class="feed">
+      {notes.slice(0, 6).map((note) => (
+        <li>
+          <div class="note-meta">
+            <a href={root + 'topics/' + note.topic + '/'}>{topics.find(t => t.id === note.topic)?.name}</a>
+            {note.series && <span>{note.series} · 第 {note.lesson} 课</span>}
+            <time datetime={note.date}>{note.date}</time>
           </div>
-        </div>
-        <div class="plot">
-          <canvas id="terrain" width="1200" height="780" aria-label="用点和线绘制的三维函数曲面"
-          ></canvas>
-          <button id="motion" class="icon" aria-label="暂停曲面动画"
-            ><Icon name="pause" size={14} /><Icon name="play" size={14} /></button
-          >
-        </div>
-      </div>
-    </section>
-    <section class="wrap topics" id="topics">
-      <div class="sectionTitle"><h2>学习专题</h2><span>TOPICS</span></div>
-      <div class="cards">
-        {
-          topics.map((t) => (
-            <a class="card" href={'#archive/' + t.id}>
-              <div class="art">
-                <Figure id={t.id} />
-              </div>
-              <>
-                <h3>{t.name}</h3>
-                <p>{t.desc}</p>
-              </>
-            </a>
-          ))
-        }
-      </div>
-    </section>
-    {
-      notes.length > 0 && (
-        <section class="wrap latest">
-          <div class="sectionTitle">
-            <>
-              <h2>最近更新</h2>
-              <span>RECENT</span>
-            </>
-          </div>
-          {notes.slice(0, 5).map((n) => (
-            <a href={n.href} class="note">
-              <strong>
-                {n.lesson && <span class="lessonID">第 {n.lesson} 课</span>}
-                {n.title}
-              </strong>
-              <time>{n.date}</time>
-            </a>
-          ))}
-        </section>
-      )
-    }
+          <h3><a href={note.href}>{note.title}</a></h3>
+          {note.description && <p>{note.description}</p>}
+        </li>
+      ))}
+    </ol>
+    {!notes.length && <p class="lead">暂时还没有公开笔记。</p>}
   </div>
-  <div class="wrap subview" id="archiveView" hidden>
-    <p class="kicker">ARCHIVE</p><h1>笔记归档</h1>
-    <div class="filters" aria-label="按专题筛选">
-      <a href="#archive" data-filter="">全部</a>
-      {
-        topics.map((t) => (
-          <a href={'#archive/' + t.id} data-filter={t.id}>
-            {t.name}
-          </a>
-        ))
-      }
-    </div>
-    <div id="notes">
-      {
-        notes.map((n) => (
-          <a href={n.href} class="note" data-topic={n.topic}>
-            <>
-              <div>
-                <strong>
-                  {n.lesson && <span class="lessonID">第 {n.lesson} 课</span>}
-                  {n.title}
-                </strong>
-                {n.description && <p>{n.description}</p>}
-              </div>
-              <time>{n.date}</time>
-            </>
-          </a>
-        ))
-      }
-    </div>
-    <div id="empty">
-      <Icon name="book" size={37} /><h2>还没有公开笔记</h2><p>下一篇笔记，正在路上。</p><a href="#topics"
-        >浏览其他专题</a
-      >
-    </div>
-  </div>
-  <div class="wrap subview about" id="aboutView" hidden>
-    <p class="kicker">ABOUT</p><h1>你好，我是 {site.author}。</h1>
-    <p>我是一名算法工程师。这个网站用来整理我的 AI 学习笔记和工程实践。</p>
-    <p>
-      我关心大模型如何工作，也喜欢从源码入手，看看一个 Agent 怎样调用工具、保留上下文，完成一次对话。
-    </p>
-    <a class="btn" target="_blank" rel="noopener noreferrer" href={site.github}
-      ><Icon name="github" />GitHub</a
-    >
-  </div>
-  <script is:inline set:html={terrain} />
 </Base>

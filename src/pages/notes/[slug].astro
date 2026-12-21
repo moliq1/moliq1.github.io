@@ -23,12 +23,12 @@ const minutes = Math.max(
 );
 ---
 
-<Base title={note.title} description={note.description ?? note.title}>
+<Base section="topics" title={note.title} description={note.description ?? note.title}>
   <div class="reading-progress" aria-hidden="true"></div>
   <div class="wrap reading">
     <article data-slug={note.slug}>
       <div class="crumbs">
-        <a href={import.meta.env.BASE_URL + '#archive/' + topic.id}>{topic.name}</a>{
+        <a href={import.meta.env.BASE_URL + 'topics/' + topic.id + '/'}>{topic.name}</a>{
           note.series && (
             <>
               <span>/</span>
@@ -62,7 +62,7 @@ const minutes = Math.max(
       }
       <div class="prose"><Content /></div>
       <div class="end-nav">
-        <a href={import.meta.env.BASE_URL + '#archive/' + topic.id}><Icon name="list" size={18} />返回专题</a>
+        <a href={import.meta.env.BASE_URL + 'topics/' + topic.id + '/'}><Icon name="list" size={18} />返回专题</a>
         {
           other && (
             <a href={other.href}>
