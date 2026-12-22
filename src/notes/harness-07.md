@@ -13,6 +13,8 @@ draft: false
 
 前六课构建了 Agent 的业务模块。从这一课开始，我把注意力转向组织这些模块的基础设施。不先做复杂 DI，而先解决一个问题：插件如何安装，并且可以独立卸载？
 
+[下载第 7 课完整 TypeScript 工程（ZIP）](/examples/harness-07.zip)
+
 ## 五个概念的关系
 
 - Context：插件运行时访问共享框架能力的入口。
@@ -30,6 +32,14 @@ Root Context
 ```
 
 同一个函数对象被安装两次，可以对应同一 Runtime 但有两个 Fiber。即使两个函数代码完全相同，如果它们是不同的函数对象，也不一定是同一插件定义。
+
+## 同一插件的两个实例与一棵插件树
+
+先看 experiments.ts 中的 Object.create。子对象沿原型链读到共享属性，自己的字段则留在本层。再看 getter，访问从子对象开始时，receiver 决定了 getter 中的 this。这个细节决定了读取 pluginName 时，看到的是当前插件还是根上下文。
+
+demo.ts 接着把同一个 hello 函数装两次。Registry 认出同一份插件定义，所以只有一个对应的 Runtime，但两次安装各有配置、Fiber 和清理函数。suite 通过自己的 ctx 安装 Worker，归属关系就记录在这次调用上。卸载 suite 时观察另外两个 hello 实例是否还在。
+
+<figure class="hx"><figcaption>同一插件的两个实例与一棵插件树</figcaption><div class="hx-map"><div><span>根 Context<small>root #0</small></span></div><div><span>hello #1<small>配置 A</small></span><span>hello #2<small>配置 B</small></span><span>suite #3<small>父插件</small></span></div><div><span>suite #3 → Worker #4<small>仅属于 suite</small></span></div></div><section data-scenarios="[[&quot;安装与卸载&quot;, [&quot;挂载｜两次安装 hello，配置分别是 A、B。&quot;, &quot;就绪｜hello 共享 Runtime，fibers.size = 2。&quot;, &quot;对象插件｜suite 在自己的上下文中安装 Worker。&quot;, &quot;实例树｜root 下有 hello #1、hello #2、suite #3。Worker #4 属于 suite。&quot;, &quot;卸载 suite｜先清理 Worker，再执行 suite cleanup。&quot;, &quot;根节点｜两个 hello 仍处于 active。&quot;, &quot;卸载根｜按 B、A 的次序执行清理。&quot;]], [&quot;只卸载 A&quot;, [&quot;安装｜hello #1 和 #2 已就绪。&quot;, &quot;释放 #1｜只调用 cleanup: A。&quot;, &quot;再次查看｜#2 保留配置 B，共享 Runtime 仍有一个实例。&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 模拟执行</b><div class="hx-buttons"><button type="button">安装与卸载</button><button type="button">只卸载 A</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
 
 ## 为什么要有子 Context？
 
@@ -75,10 +85,262 @@ experiments.ts 用小实验观察 Object.create、Proxy 和 receiver；context.t
 
 原练习里运行 npm run experiments、npm run demo、npm test，记录有 21 项测试通过。尝试把同一插件安装两次、只移除其中一个，再调用根 dispose 检查两个实例和子插件清理。还要验证清理函数重复调用时不会重复产生副作用。
 
-## 自测
-
-<details><summary>同一份插件定义能对应多个 Fiber 吗？</summary><p>能，Fiber 代表一次实际安装；Runtime 可以归集同身份的安装实例。</p></details>
-<details><summary>子 Context 是否复制了所有父对象？</summary><p>不是。原型共享属性与引用，不提供隔离边界。</p></details>
-<details><summary>为什么需要等待 ready？</summary><p>初始化可能是异步的，拿到实例并不表示已完成 setup。</p></details>
-
 此阶段不含自动 DI、事件总线、配置热更新或强制取消。插件是可信程序代码，Context 不是安全沙箱。
+
+## 配套工程与源码
+
+[下载第 7 课完整 TypeScript 工程（ZIP）](/examples/harness-07.zip)
+
+解压后进入 `harness-07` 目录。下列文件可以直接展开阅读，工程中还包含其余模块和自动化测试。
+
+<details><summary>context.ts · 44 行</summary>
+
+```ts
+import { Registry } from './registry.ts'
+import { Fiber } from './fiber.ts'
+import type { Cleanup, Plugin } from './types.ts'
+export class Context {
+  declare readonly root: Context
+  declare readonly registry: Registry
+  declare readonly fiber: Fiber
+  constructor() {
+    const self = new Proxy(this, {
+      get(target, prop, receiver) {
+        if (Reflect.has(target, prop)) return Reflect.get(target, prop, receiver)
+        // A virtual property for learning receiver; real Cordis resolves services here.
+        if (prop === 'pluginName') return (receiver as Context).fiber.name
+        return Reflect.get(target, prop, receiver)
+      }
+    })
+    Object.defineProperties(this, {
+      root: { value: self },
+      registry: { value: new Registry() },
+      fiber: { value: new Fiber(self, null, 0) },
+    })
+    return self
+  }
+  extend<M extends object = Record<never, never>>(meta: M = {} as M): this & M {
+    const child = Object.create(this) as this & M
+    for (const key of Reflect.ownKeys(meta)) {
+      Object.defineProperty(child, key, Reflect.getOwnPropertyDescriptor(meta, key)!)
+    }
+    return child
+  }
+  plugin(plugin: Plugin<undefined>): Fiber
+  plugin<C>(plugin: Plugin<C>, config: C): Fiber
+  plugin<C>(plugin: Plugin<C>, config?: C): Fiber {
+    return this.registry.mount(this, plugin, config as C)
+  }
+  effect(setup: () => Cleanup | void): () => Promise<void> {
+    return this.fiber.effect(setup)
+  }
+  dispose(): Promise<void> { return this.fiber.dispose() }
+}
+// Module augmentation declares a virtual property; Proxy implements it at runtime.
+declare module './context.ts' {
+  interface Context { readonly pluginName: string }
+}
+```
+
+</details>
+
+<details><summary>registry.ts · 50 行</summary>
+
+```ts
+import type { Context } from './context.ts'
+import { Fiber } from './fiber.ts'
+import { init, type Plugin, type PluginInstance, type SetupResult } from './types.ts'
+export type Runtime = { name: string; callback: Function; fibers: Set<Fiber> }
+export class Registry {
+  private entries = new Map<Function, Runtime>()
+  private counter = 0
+  resolve<C>(plugin: Plugin<C>): Function {
+    if (typeof plugin === 'function') return plugin
+    if (plugin && typeof plugin === 'object' && typeof plugin.apply === 'function') return plugin.apply
+    throw new TypeError('invalid plugin')
+  }
+  get<C>(plugin: Plugin<C>): Runtime | undefined { return this.entries.get(this.resolve(plugin)) }
+  values(): Runtime[] { return [...this.entries.values()] }
+  mount<C>(ctx: Context, plugin: Plugin<C>, config: C): Fiber {
+    ctx.fiber.assertOpen()
+    const callback = this.resolve(plugin)
+    let runtime = this.entries.get(callback)
+    if (!runtime) {
+      runtime = { name: plugin.name || callback.name || 'anonymous', callback, fibers: new Set() }
+      this.entries.set(callback, runtime)
+    }
+    const fiber = new Fiber(ctx, runtime, ++this.counter)
+    runtime.fibers.add(fiber)
+    ctx.fiber.children.add(fiber)
+    fiber.start(async () => {
+      // Native ES classes only; normal functions must be called, not constructed.
+      if (/^class\s/.test(Function.prototype.toString.call(callback))) {
+        const instance = Reflect.construct(callback, [fiber.ctx, config]) as PluginInstance
+        return instance[init]?.()
+      }
+      return Reflect.apply(callback, undefined, [fiber.ctx, config]) as SetupResult | Promise<SetupResult>
+    })
+    return fiber
+  }
+  detach(fiber: Fiber) {
+    const runtime = fiber.runtime
+    if (!runtime) return
+    runtime.fibers.delete(fiber)
+    fiber.parent!.fiber.children.delete(fiber)
+    if (!runtime.fibers.size && this.entries.get(runtime.callback) === runtime) this.entries.delete(runtime.callback)
+  }
+  async delete<C>(plugin: Plugin<C>): Promise<void> {
+    const runtime = this.get(plugin)
+    if (!runtime) return
+    const results = await Promise.allSettled([...runtime.fibers].map(f => f.dispose()))
+    const errors = results.flatMap(r => r.status === 'rejected' ? [r.reason] : [])
+    if (errors.length) throw new AggregateError(errors, 'plugin disposal failed')
+  }
+}
+```
+
+</details>
+
+<details><summary>demo.ts · 35 行</summary>
+
+```ts
+import { Context, init, type Fiber } from './index.ts'
+const app = new Context()
+const trace: string[] = []
+const hello = (ctx: Context, config: { text: string }) => {
+  trace.push(`${ctx.pluginName}#${ctx.fiber.uid}: ${config.text}`)
+  ctx.effect(() => () => { trace.push(`cleanup: ${config.text}`) })
+}
+class Worker {
+  private ctx: Context
+  constructor(ctx: Context) { this.ctx = ctx }
+  async [init]() { trace.push(`class: ${this.ctx.pluginName}`) }
+}
+const a = app.plugin(hello, { text: 'A' })
+const b = app.plugin(hello, { text: 'B' })
+let child!: Fiber
+const parent = app.plugin({ name: 'suite', apply(ctx) {
+  trace.push(`object: ${ctx.pluginName}`)
+  child = ctx.plugin(Worker)
+  return () => { trace.push('suite cleanup') }
+}})
+console.log('after mount:', trace, a.state)
+await Promise.all([a.ready, b.ready, parent.ready])
+await child.ready
+console.log('shared runtime:', app.registry.get(hello)?.fibers.size)
+function tree(f: Fiber, depth = 0) {
+  console.log('  '.repeat(depth) + `${f.name}#${f.uid} (${f.state})`)
+  for (const c of f.children) tree(c, depth + 1)
+}
+tree(app.fiber)
+console.log(trace)
+await parent.dispose()
+console.log('after disposing suite:')
+tree(app.fiber)
+await app.dispose()
+console.log(trace)
+```
+
+</details>
+
+<details><summary>experiments.ts · 18 行</summary>
+
+```ts
+// Standalone JavaScript/TypeScript experiments for chapter 7.
+const parent = { name: 'parent', shared: { count: 0 }, get label() { return this.name } }
+const child = Object.create(parent) as typeof parent
+child.name = 'child'
+child.shared.count++
+console.log('prototype:', Object.getPrototypeOf(child) === parent)
+console.log('own name:', Object.hasOwn(child, 'name'), parent.name, child.name)
+console.log('shared count:', parent.shared.count)
+const target = { name: 'root', get label() { return this.name } }
+const proxy = new Proxy(target, {
+  get(t, key, receiver) {
+    console.log('get:', String(key))
+    return Reflect.get(t, key, receiver)
+  },
+})
+const derived = Object.create(proxy) as typeof target
+Object.defineProperty(derived, 'name', { value: 'plugin' })
+console.log('receiver:', derived.label)
+```
+
+</details>
+
+### 运行说明与实现边界
+
+这是独立教学实现，不是原仓库的替换补丁。Node.js >= 22.18，无运行时第三方依赖。
+
+```bash
+npm run experiments  # Object.create / Proxy / receiver
+npm run demo         # 三种插件、同一 Runtime、多实例、插件树
+npm test             # 21 项自动化测试
+npm install          # 仅开发依赖
+npm run check        # strict TypeScript 类型检查，含 @ts-expect-error 反例
+```
+
+Node 22.16 可直接用 `node --experimental-strip-types experiments.ts`、`node --experimental-strip-types demo.ts`、`node --experimental-strip-types --test test.ts`。
+
+**阅读顺序**
+
+1. experiments.ts：原型、共享对象、getter 的 receiver。
+2. types.ts：三种插件、Cleanup、Symbol init。
+3. context.ts：根 Proxy、extend、插件方法委托、模块扩展。
+4. registry.ts：函数身份与 Runtime、每次挂载新 Fiber。
+5. fiber.ts：异步 setup、ready、资源记录、递归卸载与异常隔离。
+6. demo.ts / test.ts：可观察行为。type-experiments.ts：编译期反例。
+
+**使用**
+
+```ts
+import { Context } from './index.ts'
+const app = new Context()
+const fiber = app.plugin({ name: 'hello', apply(ctx) {
+  console.log(ctx.pluginName, ctx.fiber.uid)
+  ctx.effect(() => () => console.log('cleanup'))
+}})
+await fiber.ready
+await fiber.dispose()
+await app.dispose()
+```
+
+`ctx.plugin` 立即返回实例，setup 在 microtask 中启动。`.ready` 是当前实例的初始化 Promise，不等待所有未显式等待的后代。`ctx.effect` 同步注册、支持异步清理；插件的 setup 可异步返回清理函数。父节点先等待子节点清理，然后按本地注册逆序清理。`registry.delete` 卸载调用时登记的所有同身份实例。根 Context dispose 后不能重新使用。
+
+**与 Mini Harness 的差异**
+
+- 原版 `Context` root Proxy 查找服务，教学 Proxy 只提供虚拟属性 `pluginName` 用于演示 receiver。
+- 原版通过 `Inject`、服务快照和 epoch 实现依赖到齐自动启动、重启；本课不实现 DI、服务提供、Event Bus、热重启、配置 Schema。
+- 原版返回可 await 的 Fiber Proxy；本课显式使用 `.ready`，返回非 thenable Fiber。
+- 仅识别普通 ES 原生 class（不支持转译/绑定构造器）；class 可选 `[init]()`，对象 apply 不绑定对象 this，和原版调用风格相同。
+- 原版父子挂载以 effect 归属，逆序取出清理函数但异步清理并发；本课 children Set 单独记录且先子后父、各清理串行。原版状态包括 UNLOADING 等，教学状态为小型状态机。
+- 本课假设插件是可信代码；原型和共享对象并非安全沙箱。请勿手动修改内部 Runtime/Fiber/children。不得在 setup/cleanup 中等待自身或祖先的 dispose；未结束的 setup 会阻塞卸载，无强制取消/超时。手动 off 幂等，但仍留在清理列表直到卸载。
+- 无真实模型、无真实 Cordis 对照运行；测试验证教学实现自身的契约。Node 22.16 + TS 5.8.3 实测。
+
+<details><summary>查看离线运行输出 · npm run demo</summary>
+
+```text
+after mount: [] loading
+shared runtime: 2
+root#0 (active)
+  hello#1 (active)
+  hello#2 (active)
+  suite#3 (active)
+    Worker#4 (active)
+[ 'hello#1: A', 'hello#2: B', 'object: suite', 'class: Worker' ]
+after disposing suite:
+root#0 (active)
+  hello#1 (active)
+  hello#2 (active)
+[
+  'hello#1: A',
+  'hello#2: B',
+  'object: suite',
+  'class: Worker',
+  'suite cleanup',
+  'cleanup: B',
+  'cleanup: A'
+]
+```
+
+</details>

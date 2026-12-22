@@ -1,4 +1,6 @@
 ---
+import harnessStyle from '../../styles/harness.css?raw';
+import harnessDemos from '../../lib/harness.js?raw';
 import cordisStyle from '../../styles/cordis.css?raw';
 import cordisDemos from '../../lib/cordis.js?raw';
 import Base from '../../layouts/Base.astro';
@@ -10,6 +12,7 @@ export function getStaticPaths() {
   return notes.map(n => ({ params: { slug: n.slug } }));
 }
 const note = notes.find(n => n.slug === Astro.params.slug)!;
+const hasLab = /^harness-\d{2}$/.test(note.slug);
 const { Content, getHeadings } = note.file;
 const headings = getHeadings().filter(h => [2, 3].includes(h.depth));
 const group = series.find(s => s.id === note.series)!;
@@ -41,7 +44,9 @@ const lessonLabel = note.lesson === 0 ? '导读' : note.lesson ? '第 ' + number
         )}
       </header>
       {note.slug === 'cordis-quickstart' && <style is:inline set:html={cordisStyle} />}
+      {hasLab && <style is:inline set:html={harnessStyle} />}
       <div class="prose"><Content /></div>
+      {hasLab && <script is:inline set:html={harnessDemos} />}
       {note.slug === 'cordis-quickstart' && <script is:inline set:html={cordisDemos} />}
       {(previous || next) && (
         <nav class="end-nav" aria-label="连续阅读">

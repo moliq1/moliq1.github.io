@@ -27,6 +27,50 @@ LLM 是推理组件；它根据上下文生成消息，也可以提出工具调�
 | Context Builder | 在预算内组装系统提示词、历史和工具定义 |
 | Plugin Runtime | 组装服务、跟踪依赖和资源生命周期 |
 
+## 一次请求，两个模型步骤
+
+第一个断点放在 main.ts 创建应用的位置。Spine 把模型、工具、会话和提示词服务接起来，此时还没有用户请求。第二个断点放在 Agent Loop 取出会话消息的位置。比较两次进入循环时的消息，第二次多了一条 assistant 工具调用和一条带相同 ID 的工具结果。
+
+给这些事件加上同一个 turn ID，再用 call ID 区分工具。Tracer 可以用它们把一次请求串起来。让 Guard 拒绝一次调用，跟踪结果就会显示，拒绝也需要给模型一个明确的反馈。网页上的文字增量只负责显示，是否完成要看本轮最终状态。
+
+<figure class="hx"><figcaption>一次请求，两个模型步骤</figcaption><div class="hx-map"><div><span>Web 用户<small>现在几点？</small></span><span>Session<small>记录用户消息</small></span></div><div><span>Agent Loop<small>构建请求，检查步数</small></span></div><div><span>模型<small>生成调用或文本</small></span><span>工具运行时<small>执行 get_time</small></span></div><div><span>Session<small>结果进入下一步</small></span><span>SSE<small>文本增量回到网页</small></span></div></div><section data-scenarios="[[&quot;允许查询&quot;, [&quot;Web｜收到“现在几点？”；Session 追加 user。&quot;, &quot;请求 1｜模型看到 get_time 的说明。&quot;, &quot;工具调用｜assistant 记录 call_1，参数为 {}。&quot;, &quot;Guard 放行｜工具返回 12:00:00，结果关联 call_1。&quot;, &quot;请求 2｜历史中已包含工具结果，不再重复查询。&quot;, &quot;SSE｜依次显示“现在是”“12:00:00”，提交最终回答。&quot;]], [&quot;拒绝查询&quot;, [&quot;Web｜Session 追加用户问题。&quot;, &quot;请求 1｜模型请求 get_time，ID 为 call_1。&quot;, &quot;Guard 拒绝｜没有读取时钟，写入对应的拒绝结果。&quot;, &quot;请求 2｜模型得到拒绝信息，无法报告实时时间。&quot;, &quot;SSE｜返回“未获授权，无法查询时间”。&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 模拟执行</b><div class="hx-buttons"><button type="button">允许查询</button><button type="button">拒绝查询</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
+
+### 跟踪一次工具调用
+
+下面按这次调用链重建一个独立的 Mock 示例。把代码保存为 `trace.mjs`，执行 `node trace.mjs`。把断点放在 `trace` 内，比较同一个 turn 的两次模型请求，以及 Guard 拒绝前后的结果。
+
+```js
+async function ask(turnId, allow) {
+  const trace = (event, data) => console.log(turnId, event, data)
+  const history = [{ role: 'user', content: '现在几点？' }]
+  const guard = call => allow && call.name === 'get_time'
+  const get_time = () => '12:00:00'
+  const mock = messages => messages.at(-1).role === 'tool'
+    ? { role: 'assistant', content: messages.at(-1).content }
+    : { role: 'assistant', call: { id: 'call_1', name: 'get_time' } }
+
+  for (let step = 1; step <= 2; step++) {
+    trace('model.request', { step, messages: history.length })
+    const reply = mock(history)
+    history.push(reply)
+    if (!reply.call) {
+      for (const char of reply.content) trace('delta', char)
+      return history
+    }
+    trace('tool.call', reply.call)
+    const content = guard(reply.call) ? get_time() : '未获授权'
+    const result = { role: 'tool', toolCallId: reply.call.id, content }
+    history.push(result)
+    trace('tool.result', result)
+  }
+  throw new Error('step limit reached')
+}
+await ask('turn_1', true)
+await ask('turn_2', false)
+```
+
+这个例子用日志代替网页输出。真正的 Web 入口会把文本增量编码成 SSE 事件，浏览器依次读取。工具的返回值留在会话里，下一步请求从中得到答案。
+
 ## 一次请求的完整链路
 
 例如用户问“现在几点？”，模型自身可能不知道真实时间。Harness 要让模型获得一个真实工具结果。
@@ -76,10 +120,3 @@ async function run(messages, model, tools) {
 在本地练习中使用 Mock 模型，分别记录 host 输入、model 请求、tool call、tool result、最终结束等事件。为一次请求指定 turn ID，为每个工具指定 call ID，用它们串起日志。
 
 尝试给工具执行前增加 Guard：先拒绝一次，再允许一次。观察模型接收到的工具结果有什么不同。最后通过断点追踪一轮调用：先确认业务循环，再寻找 Context 提供者，避免一开始陷入框架内部细节。
-
-## 自测
-
-<details><summary>LLM 提出工具调用时，是模型进程直接运行工具吗？</summary><p>通常不是。宿主运行时处理结构化请求、校验并执行，然后把结果反馈给模型。</p></details>
-<details><summary>为什么要区分流式显示与会话提交？</summary><p>流尚未结束可能发生错误或取消；显示出来的部分不一定构成完整、可恢复的消息。</p></details>
-<details><summary>Agent Loop 和插件生命周期有什么区别？</summary><p>前者是单次任务的控制流，后者是组件如何启动、停止和重新组装。</p></details>
-<details><summary>切换模型供应商时，优先改哪里？</summary><p>Adapter 与宿主组装层，而不是把供应商分支散布到主循环。</p></details>

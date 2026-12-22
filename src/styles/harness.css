@@ -1,0 +1,42 @@
+.hx {
+  --hx-color:light-dark(#09675f,#92dfd0);
+  margin:1.7em 0;
+  font: 14px/1.65 system-ui,sans-serif;
+  text-align:left;
+  border:1px solid var(--line);
+  border-radius:12px;
+  overflow:hidden;
+  background:var(--paper);
+}
+.hx figcaption,.hx section {padding:16px 20px}
+.hx figcaption {font-weight:650;font-size:16px;padding-bottom:0}
+.hx .hx-map {display:grid;gap:22px;padding:18px 20px 20px}
+.hx-map>div {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;position:relative}
+.hx-map>div+div::before {content:'↓';position:absolute;top:-23px;left:50%;transform:translateX(-50%);line-height:22px;color:var(--soft)}
+.hx-map span {display:grid;align-content:center;text-align:center;padding:9px 6px;border:1px solid var(--line);border-radius:7px;background:var(--wash);font-weight:600}
+.hx-map span small {display:block;color:var(--soft);font-weight:400;font-size:12px}
+.hx-map div:first-child span,.hx-map div:last-child span {background:var(--tint);border-color:var(--edge);color:var(--hx-color)}
+.hx section {border-top:1px solid var(--line)}
+.hx .hx-buttons {display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.hx button {font-size:13px;border:1px solid var(--line);border-radius:6px;padding:7px 12px;min-height:40px}
+.hx button[aria-pressed=true],.hx button:hover:not(:disabled){background:var(--tint);border-color:var(--hx-color);color:var(--hx-color)}
+.hx button[data-forward] {background:var(--ink);color:var(--paper)}
+.hx .hx-track {height:4px;background:var(--line);margin:15px 0;border-radius:4px}
+.hx .hx-track i {height:100%;display:block;background:var(--hx-color);border-radius:4px}
+.hx output {display:block;font-variant-numeric:tabular-nums}
+.hx .hx-record {display:grid;grid-template-columns: minmax(60px,25%) 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--soft)}
+.hx .hx-record:last-child {color:var(--ink)}
+.hx .hx-record b {color:var(--hx-color)}
+.hx .hx-count {font-size:12px;color:var(--soft);float:right}
+.hx input {width:100%;accent-color:var(--hx-color)}
+.hx .hx-actions {display:flex;gap:6px;flex-wrap:wrap;margin-top:13px}
+.hx .hx-actions button:last-child {margin-left:auto}
+.hx [hidden]{display:none}
+@media(max-width:520px){
+ .hx figcaption,.hx section,.hx .hx-map{padding:12px}
+ .hx figcaption{padding-bottom:0}
+ .hx-map>div{gap:4px}
+ .hx-map span{font-size:12px;padding:7px 3px}
+ .hx button{padding:7px 10px}
+}
+.hx select {background:var(--paper);color:var(--ink);border:1px solid var(--line);padding:5px 10px;font:inherit}

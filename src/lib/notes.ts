@@ -41,7 +41,9 @@ export const index = notes.map(({ title, topic, series: id, slug, href, file, ta
   text: [
     title, file.frontmatter.subtitle, file.frontmatter.shortTitle,
     series.find(s => s.id === id)?.name, topics.find(t => t.id === topic)?.name,
-    file.frontmatter.description, ...(tags ?? []), file.rawContent(),
+    file.frontmatter.description, ...(tags ?? []), file.rawContent()
+      .replace(/<figure class="hx">[\s\S]*?<\/figure>/g, '')
+      .replace(/<details><summary>([^<]*)<\/summary>[\s\S]*?<\/details>/g, '$1'),
   ].join(' ').toLowerCase(),
 }));
 
