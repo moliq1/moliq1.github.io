@@ -2,8 +2,10 @@
 title: "Context Engineering：提示词、历史与记忆"
 date: "2026-12-16"
 description: "在有限上下文预算内组织可信指令、工具定义、完整任务轮、历史压缩和按范围检索的 Memory。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "提示词、历史与记忆"
+subtitle: "Context Engineering"
+topic: deepseek-harness
 lesson: 6
 tags: [Context Engineering, System Prompt, Memory, Skills, Token Budget]
 draft: false

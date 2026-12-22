@@ -1,0 +1,11 @@
+---
+interface Props {
+  parent: { name: string; href: string };
+  kind: '专题' | '系列';
+}
+const { parent, kind } = Astro.props;
+---
+<a class="parent-link" href={parent.href}>
+  <span><span aria-hidden="true">←</span> 返回{kind}目录</span>
+  <span class="parent-name">{parent.name}</span>
+</a>

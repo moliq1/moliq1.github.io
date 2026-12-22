@@ -2,8 +2,10 @@
 title: "DeepSeek Harness 整体架构与请求生命周期"
 date: "2026-12-14"
 description: "区分 LLM、Agent Loop 与 Harness，沿一次请求追踪模型、工具、会话、流式输出和插件生命周期。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "整体架构与请求生命周期"
+subtitle: "Architecture & Request Lifecycle"
+topic: deepseek-harness
 lesson: 1
 tags: [DeepSeek Harness, Agent, 架构, 请求生命周期]
 draft: false

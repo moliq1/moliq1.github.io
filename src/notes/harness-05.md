@@ -2,8 +2,10 @@
 title: "Session 与 Event Sourcing"
 date: "2026-12-15"
 description: "理解 JSONL 事件日志、重放投影、Checkpoint、分支和工具结果不确定时的安全恢复。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "会话与事件溯源"
+subtitle: "Sessions & Event Sourcing"
+topic: deepseek-harness
 lesson: 5
 tags: [Session, Event Sourcing, JSONL, Checkpoint, Branch]
 draft: false

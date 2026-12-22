@@ -2,8 +2,10 @@
 title: "Fiber 生命周期与异步状态机"
 date: "2026-12-17"
 description: "使用六状态、epoch、revision 和每 Fiber 的异步队列，实现依赖变化协调与连续配置更新。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "Fiber 生命周期"
+subtitle: "Fiber Lifecycle & State Machines"
+topic: deepseek-harness
 lesson: 10
 tags: [Cordis, Fiber, State Machine, Epoch, Hot Reload]
 draft: false

@@ -2,8 +2,10 @@
 title: "Tool Calling 与 Tool Runtime"
 date: "2026-12-15"
 description: "设计工具注册表、参数校验、审批、中间件、超时与 MCP 适配，并将调用结果反馈给模型。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "工具调用与执行"
+subtitle: "Tool Calling & Execution"
+topic: deepseek-harness
 lesson: 4
 tags: [Tool Runtime, MCP, JSON Schema, Approval, Middleware]
 draft: false

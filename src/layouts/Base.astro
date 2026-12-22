@@ -1,28 +1,30 @@
 ---
-import { site, topics } from '../lib/site';
-import { index } from '../lib/notes';
+import { site, series, topics } from '../lib/site';
+import { index, published, seriesLinks } from '../lib/notes';
 import Icon from '../components/Icon.astro';
 import '../styles/site.css';
 import '../styles/reading.css';
+import '../styles/home.css';
 import ui from '../lib/ui.js?raw';
 import reader from '../lib/reader.js?raw';
 const { title, description = site.description, section } = Astro.props;
 const root = import.meta.env.BASE_URL;
 const nav = [
-  ['home', '首页'],
-  ['topics', '技术专题'],
-  ['archive', '笔记归档'],
-  ['about', '关于我'],
+  { id: 'home', name: '首页', href: root },
+  ...published,
+  { id: 'about', name: '关于我', href: root + 'about/' },
 ];
-const data = JSON.stringify({ topics, index }).replace(/</g, '\\u003c');
+const data = JSON.stringify({ series, topics, index }).replace(/</g, '\\u003c');
 ---
-
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={description} /><meta name="color-scheme" content="light dark" />
-    <title>{title} · {site.name}</title><link rel="icon" href={import.meta.env.BASE_URL + 'mo.svg'} />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>{title}</title>
     <script is:inline>
       try {
         if (localStorage.getItem('mo-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
@@ -31,52 +33,45 @@ const data = JSON.stringify({ topics, index }).replace(/</g, '\\u003c');
   </head>
   <body data-section={section}>
     <a class="skip" href="#main">跳到正文</a>
-    <header>
-      <div class="wrap bar">
-        <a class="brand" href={root} aria-label={site.name + ' 首页'}
-          ><svg aria-hidden="true" viewBox="0 0 44 38" width="30" height="28" fill="currentColor"
-            ><path d="M1 32 11 6h8L9 32zM13 32 23 6h8L21 32zM25 32l7.7-20L41 32z"></path></svg
-          >{site.name}</a
-        >
-        <nav aria-label="主导航" id="nav">
-          {
-            nav.map(([id, name]) => (
-              <a data-nav={id} href={id === 'home' ? root : root + id + '/'} aria-current={section === id ? 'page' : undefined}>
-                {name}
-              </a>
-            ))
-          }
-        </nav>
-        <div class="tools">
-          <button id="openSearch" aria-label="搜索笔记和专题" aria-haspopup="dialog"
-            ><Icon name="search" size={18} /><span>搜索</span><kbd>⌘ K</kbd></button
-          >
-          <button class="icon" id="theme" aria-label="切换深色模式"
-            ><Icon name="moon" size={21} /><Icon name="sun" size={21} /></button
-          >
-        </div>
+    <header class="bar">
+      <nav aria-label="主导航">
+        {nav.map(({ id, name, href }) => {
+          const children = seriesLinks(id);
+          return (
+            <div class="nav-item">
+              <a data-nav={id} href={href} aria-current={section === id ? 'page' : undefined}>{name}</a>
+              {children.length > 0 && (
+                <>
+                  <button class="expand" aria-label={name + '专题'} aria-expanded="false" aria-controls={'menu-' + id}></button>
+                  <div class="menu" id={'menu-' + id} hidden>
+                    {children.map(t => <a href={t.href}>{t.name}</a>)}
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+      <div class="tools">
+        <button id="openSearch" aria-label="搜索笔记和专题" aria-haspopup="dialog" title="搜索">
+          <Icon name="search" size={17} />
+        </button>
+        <button id="theme" aria-label="切换深色模式">
+          <Icon name="moon" size={18} /><Icon name="sun" size={18} />
+        </button>
       </div>
     </header>
     <main id="main" tabindex="-1"><slot /></main>
-    <footer>
-      <div class="wrap foot">
-        <span>© {new Date().getFullYear()} {site.name}</span>
-        <a href={site.github} target="_blank" rel="noopener noreferrer"
-          ><Icon name="github" size={17} /> GitHub</a
-        >
-      </div>
+    <footer class="wrap">
+      <a href={root + 'topics/'}>全部系列</a>
+      <a href={site.github} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </footer>
     <dialog id="search" aria-label="搜索笔记和专题">
       <form method="dialog">
-        <Icon name="search" size={23} /><input
-          type="search"
-          id="query"
-          aria-label="搜索词"
-          placeholder="搜索笔记、专题或关键词…"
-          autocomplete="off"
-          autofocus
-        />
-        <button aria-label="关闭搜索" class="icon"><Icon name="close" /></button>
+        <Icon name="search" size={20} />
+        <input type="search" id="query" aria-label="搜索词" placeholder="搜索笔记、专题或关键词…" autocomplete="off" autofocus />
+        <kbd>⌘ K</kbd>
+        <button aria-label="关闭搜索"><Icon name="close" /></button>
       </form>
       <div id="results" aria-live="polite"></div>
     </dialog>

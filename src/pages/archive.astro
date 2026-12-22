@@ -1,33 +1,18 @@
 ---
 import Base from '../layouts/Base.astro';
-import { notes } from '../lib/notes';
-import { topics } from '../lib/site';
-const groups = topics.map(t => ({
-  ...t,
-  items: notes.filter(n => n.topic === t.id).sort((a,b) =>
-    (a.series ?? '').localeCompare(b.series ?? '') || (a.lesson ?? 0) - (b.lesson ?? 0) || b.date.localeCompare(a.date)),
-})).filter(t => t.items.length);
+import { published, notes } from '../lib/notes';
+import { number } from '../lib/site';
 ---
-
 <Base title="笔记归档" section="archive">
-  <div class="wrap column">
+  <div class="wrap">
     <h1>笔记归档</h1>
-    {groups.map(group => (
-      <section>
-        <div class="section-title">
-          <h2><a href={import.meta.env.BASE_URL + 'topics/' + group.id + '/'}>{group.name}</a></h2>
-          <span>{group.items.length} 篇</span>
-        </div>
-        <ol class="archive">
-          {group.items.map(n => (
-            <li>
-              <a href={n.href}>{n.title}</a>
-              {n.series && <span class="archive-meta">第 {n.lesson} 课</span>}
-            </li>
-          ))}
-        </ol>
+    {published.map(s => (
+      <section class="listing">
+        <h2><a href={s.href}>{s.name}</a></h2>
+        {notes.filter(n => n.series === s.id).sort((a, b) =>
+          (a.topic ?? '').localeCompare(b.topic ?? '') || (a.lesson ?? 0) - (b.lesson ?? 0)
+        ).map(n => <a class="entry" href={n.href}><span>{n.lesson === 0 ? '导读' : n.lesson ? number(n.lesson) : '·'}</span>{n.title}</a>)}
       </section>
     ))}
-    {!groups.length && <p class="lead">暂时还没有公开笔记。</p>}
   </div>
 </Base>

@@ -19,5 +19,5 @@ export default defineConfig({
   output: 'static',
   build: { inlineStylesheets: 'always' },
   devToolbar: { enabled: false },
-  markdown: { rehypePlugins: base === '/' ? [] : [prefixMarkdownLinks], shikiConfig: { theme: 'github-dark' } },
+  markdown: { rehypePlugins: base === '/' ? [] : [prefixMarkdownLinks], shikiConfig: { themes: { light: 'github-light', dark: 'github-dark' } } },
 });

@@ -14,8 +14,13 @@ function page(path, section) {
   checkPaths(html);
   assert(!/<time\b/i.test(html), '文章日期不应出现在页面 ' + path);
   assert(!/纳米\s*AI|namiai\.tech|NamiDSH|aa1143/i.test(html), '公开页面包含旧课程品牌标识 ' + path);
-  assert(html.includes('data-nav="topics" href="' + base + 'topics/"'), '专题必须有独立网址');
-  assert(html.includes('data-nav="' + section + '" href="' + base + (section === 'home' ? '' : section + '/') + '" aria-current="page"'), '导航高亮错误 ' + path);
+  assert(!/mo[ -]notes|mo\.svg|class="brand"/i.test(html), '旧站名或图标仍在页面 ' + path);
+  assert(html.includes('href="' + base + 'topics/"'), '缺少系列总览');
+  assert(!html.includes('data-nav="archive"'), '顶部仍有笔记归档');
+  if (section) {
+    const active = html.match(/data-nav="([^"]+)" href="[^"]+" aria-current="page"/);
+    assert.equal(active?.[1], section, '导航高亮错误 ' + path);
+  }
   assert(!/href="[^"]*#(?:home|topics|about|archive)(?:\/|")/.test(html), '发现旧版导航链接 ' + path);
   for (const [, attributes, body] of html.matchAll(/<script([^>]*)>(.*?)<\/script>/gs)) {
     if (!attributes.includes('application/json')) new Script(body);
@@ -23,18 +28,25 @@ function page(path, section) {
   return html;
 }
 const html = page('', 'home');
-const catalog = page('topics/', 'topics');
-const archive = page('archive/', 'archive');
+const catalog = page('topics/');
+const archive = page('archive/');
 page('about/', 'about');
-assert(!/<(?:canvas|img)\b|id="topics"/.test(html));
-assert(!catalog.includes('class="feed"') && catalog.includes('<h1>技术专题</h1>'));
+const home = html.match(/<main[^>]*>(.*?)<\/main>/s)[1];
+assert(home.includes('<h1>学习系列</h1>'));
+assert(!home.includes('class="chapters"') && !home.includes('href="' + base + 'notes/'));
+assert(catalog.includes('<h1>全部系列</h1>'));
 const raw = html.match(/<script id="catalog"[^>]*>(.*?)<\/script>/s);
 assert(raw, '找不到搜索索引');
-const { index, topics } = JSON.parse(raw[1]);
+const { index, series, topics } = JSON.parse(raw[1]);
 assert(index.every(n => !Object.hasOwn(n, 'date')), '搜索索引不应包含发布日期');
 const lessons = index.filter(n => /^harness-\d{2}$/.test(n.slug)).sort((a,b) => a.lesson - b.lesson);
 assert.equal(lessons.length, 12, 'Harness 系列缺课');
-const agent = readFileSync('dist/topics/agent/index.html', 'utf8');
+const agent = page('topics/agent/', 'agent');
+const directory = page('deepseek-harness/', 'agent');
+assert(directory.includes('class="parent-link" href="' + base + 'topics/agent/"'));
+assert(directory.includes('返回系列目录'));
+assert(lessons.every(n => n.series === 'agent' && n.topic === 'deepseek-harness'));
+let lastInTopic = -1;
 let last = -1;
 for (let i = 0; i < lessons.length; i++) {
   const n = lessons[i];
@@ -43,30 +55,59 @@ for (let i = 0; i < lessons.length; i++) {
   const pos = agent.indexOf('href="' + n.href + '"');
   assert(pos > last, '课程目录顺序不正确 ' + n.slug);
   last = pos;
+  const inTopic = directory.indexOf('href="' + n.href + '"');
+  assert(inTopic > lastInTopic, '专题目录顺序不正确 ' + n.slug);
+  lastInTopic = inTopic;
   const lesson = readFileSync('dist/notes/' + n.slug + '/index.html', 'utf8');
   if (i > 0) assert(lesson.includes('rel="prev" href="' + lessons[i - 1].href + '"'));
   if (i < lessons.length - 1) assert(lesson.includes('rel="next" href="' + lessons[i + 1].href + '"'));
 }
 const quickstart = base + 'notes/cordis-quickstart/';
-assert(index.some(n => n.href === quickstart));
-assert(agent.indexOf('href="' + quickstart + '"') < agent.indexOf('href="' + lessons[0].href + '"'), '快速入门应放在课程前面');
+assert(index.some(n => n.href === quickstart && n.topic === 'deepseek-harness' && n.lesson === 0));
+assert(directory.includes('href="' + quickstart + '"'));
+assert(directory.includes('<h1>DeepSeek Harness - Cordis 入门</h1>'));
+assert(!agent.includes('class="course standalone"'));
+const menu = html.match(/id="menu-agent"[^>]*>(.*?)<\/div>/s)?.[1];
+assert(menu?.includes('href="' + base + 'deepseek-harness/">DeepSeek Harness - Cordis 入门</a>'));
+assert(!menu.includes(quickstart));
 for (const slug of ['cordis-01', 'cordis-02']) {
   assert(!index.some(n => n.slug === slug), '旧 Cordis 笔记仍然公开索引');
   const redirect = readFileSync('dist/notes/' + slug + '/index.html', 'utf8');
   assert(redirect.includes('url=' + quickstart) && redirect.includes('href="' + quickstart + '"'));
 }
-for (const t of topics) {
-  const path = 'topics/' + t.id + '/';
-  const listing = page(path, 'topics');
-  const entries = index.filter(n => n.topic === t.id);
-  if (entries.length) assert(catalog.includes('href="' + base + path + '"'), '缺少专题入口 ' + t.id);
-  for (const n of entries) assert(listing.includes('href="' + n.href + '"'), '缺少专题文章 ' + n.slug);
+for (const group of series) {
+  const entries = index.filter(n => n.series === group.id);
+  const listing = page(group.href.slice(base.length), entries.length ? group.id : undefined);
+  assert(home.includes('>' + group.name + '<'), '首页未展示系列 ' + group.name);
+  assert.equal(home.includes('class="series-item" href="' + group.href + '"'), entries.length > 0);
+  if (entries.length) {
+    assert(catalog.includes('href="' + group.href + '"'));
+    assert(html.includes('data-nav="' + group.id + '" href="' + group.href + '"'));
+  }
+  for (const n of entries) assert(listing.includes('href="' + n.href + '"'), '缺少系列文章 ' + n.slug);
 }
-for (const n of index.slice(0, 6)) assert(html.includes('href="' + n.href + '"'));
+for (const t of topics) {
+  const listing = page(t.href.slice(base.length), t.series);
+  assert(html.includes('href="' + t.href + '"'), '缺少专题入口 ' + t.id);
+  for (const n of index.filter(n => n.topic === t.id))
+    assert(listing.includes('href="' + n.href + '"'), '缺少专题文章 ' + n.slug);
+}
 for (const entry of index) {
   assert.equal(entry.href, base + 'notes/' + entry.slug + '/');
-  const detail = page(entry.href.slice(base.length), 'topics');
-  assert(detail.includes('href="' + base + 'topics/' + entry.topic + '/"'), '专题返回链接缺失');
+  const detail = page(entry.href.slice(base.length), entry.series);
+  const parent = topics.find(t => t.id === entry.topic) ?? series.find(s => s.id === entry.series);
+  const reader = detail.match(/<details class="reader-menu">(.*?)<\/details>/s)?.[1];
+  const back = detail.match(/<a class="parent-link" href="([^"]+)">(.*?)<\/a>/s);
+  assert.equal(back?.[1], parent.href, '上级目录链接错误 ' + entry.slug);
+  assert(back[2].includes(parent.name) && back[2].includes(entry.topic ? '返回专题目录' : '返回系列目录'));
+  assert(!back[2].includes('导读') && !/第 \d+ 课/.test(back[2]), '返回链接不应包含当前课次');
+  assert(reader?.includes('aria-label="本页目录"') && !/阅读设置|data-size|mo-size|约 [0-9]+ 分钟/.test(detail));
+  if (entry.slug === 'cordis-quickstart') assert(detail.includes('rel="next" href="' + lessons[0].href + '"'));
+  if (entry.slug === 'harness-01') assert(detail.includes('rel="prev" href="' + quickstart + '"'));
+  const pager = detail.match(/<nav class="end-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? '';
+  assert(!pager.includes('目录'), '连续阅读不应包含目录');
+  if (pager.includes('rel="prev"')) assert(pager.includes('← 上一篇'));
+  if (pager.includes('rel="next"')) assert(pager.includes('下一篇 →'));
   for (const [, id] of detail.matchAll(/href="#([^"]+)"/g))
     assert(detail.includes('id="' + decodeURIComponent(id) + '"'), entry.slug + ' 找不到锚点 ' + id);
   for (const [, href] of detail.matchAll(/href="(\/[^"]+)"/g))
@@ -77,13 +118,13 @@ for (const entry of index) {
   const headings = Array.from(detail.matchAll(/<h[23] id="([^"]+)"/g), (m) => m[1]);
   for (const slug of headings)
     assert(
-      detail.split('href="#' + slug + '"').length >= 3,
-      entry.slug + ' 缺少移动端或桌面端目录项 ' + slug,
+      detail.includes('href="#' + slug + '"'),
+      entry.slug + ' 缺少文章目录项 ' + slug,
     );
   assert(
     detail.includes('<article') && archive.includes('href="' + entry.href + '"'),
     '笔记链接无效 ' + entry.slug,
   );
 }
-assert(existsSync('dist/mo.svg'));
+assert(!existsSync('dist/mo.svg'));
 console.log('验证通过。专题 ' + topics.length + ' 个，公开笔记 ' + index.length + ' 篇。');

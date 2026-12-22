@@ -2,8 +2,10 @@
 title: "综合实战：从零构建自己的 Agent Harness"
 date: "2026-12-17"
 description: "将 Mini Cordis、模型适配、工具、会话、Context、MCP、审批与取消整合为支持 CLI 和 Web 的本地 Agent。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "构建自己的 Agent Harness"
+subtitle: "Building an Agent Harness"
+topic: deepseek-harness
 lesson: 12
 tags: [DeepSeek Harness, Mini Harness, CLI, Web, MCP, Ollama, DeepSeek]
 draft: false

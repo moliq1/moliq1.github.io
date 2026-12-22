@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+import ParentLink from '../components/ParentLink.astro';
+import { courses } from '../lib/notes';
+import { series, number } from '../lib/site';
+export function getStaticPaths() {
+  return courses.map(course => ({ params: { topic: course.id }, props: { course } }));
+}
+const { course } = Astro.props;
+const group = series.find(s => s.id === course.series)!;
+---
+<Base title={course.name} description={course.desc} section={group.id}>
+  <div class="wrap">
+    <ParentLink parent={group} kind="系列" />
+    <h1>{course.name}</h1>
+    <p class="muted">{course.desc}</p>
+    <ol class="directory">
+      {course.entries.map(n => (
+        <li><a href={n.href}>
+          <span>{n.lesson === 0 ? '导读' : number(n.lesson!)}</span>
+          <div><strong>{n.title}</strong><small>{n.description}</small></div>
+        </a></li>
+      ))}
+    </ol>
+  </div>
+</Base>

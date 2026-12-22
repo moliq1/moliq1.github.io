@@ -2,8 +2,10 @@
 title: "从 Agent Loop 到 Mini Harness"
 date: "2026-12-15"
 description: "从单轮模型调用逐步演进到具备流式消息、工具反馈和会话的最小 Agent。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "从 Agent Loop 到 Mini Harness"
+subtitle: "Building a Minimal Agent Loop"
+topic: deepseek-harness
 lesson: 2
 tags: [Agent Loop, Mock, Streaming, 工具调用]
 draft: false

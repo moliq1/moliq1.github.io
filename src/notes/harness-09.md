@@ -2,8 +2,10 @@
 title: "Event Bus 与 Waterfall：扩展执行流程"
 date: "2026-12-17"
 description: "实现 emit、parallel、serial、bail 和 waterfall，区分通知、短路决策与洋葱式中间件。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "事件总线与瀑布流"
+subtitle: "Event Bus & Waterfall"
+topic: deepseek-harness
 lesson: 9
 tags: [Cordis, Event Bus, Waterfall, Guard, Trace]
 draft: false

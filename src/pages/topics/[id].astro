@@ -1,47 +1,47 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { topics } from '../../lib/site';
-import { notes } from '../../lib/notes';
+import { series, number } from '../../lib/site';
+import { courses, notes } from '../../lib/notes';
 export function getStaticPaths() {
-  return topics.map(topic => ({ params: { id: topic.id }, props: { topic } }));
+  return series.map(s => ({ params: { id: s.id }, props: { group: s } }));
 }
-const { topic } = Astro.props;
-const entries = notes.filter(n => n.topic === topic.id);
-const groups = [...new Set(entries.map(n => n.series))]
-  .map(name => {
-    const items = entries.filter(n => n.series === name);
-    if (name) items.sort((a, b) => a.lesson! - b.lesson!);
-    return { name, items };
-  })
-  .sort((a, b) => Number(Boolean(a.name)) - Number(Boolean(b.name)));
+const { group } = Astro.props;
+const catalog = courses.filter(c => c.series === group.id);
+const standalone = notes.filter(n => n.series === group.id && !n.topic);
 ---
-
-<Base title={topic.name} description={topic.desc} section="topics">
-  <div class="wrap column">
-    <a class="back" href={import.meta.env.BASE_URL + 'topics/'}>← 技术专题</a>
-    <h1>{topic.name}</h1>
-    <p class="lead">{topic.desc}</p>
-    {groups.map(({ name, items }) => (
-      <section>
-        <div class="section-title">
-          <h2>{name ?? (topic.id === 'agent' ? '快速入门与独立笔记' : '独立笔记')}</h2>
-          <span>{items.length} {name ? '课' : '篇'}</span>
-        </div>
-        <ol class="syllabus">
-          {items.map(n => (
-            <li>
-              <a href={n.href}>
-                {n.lesson && <span>第 {n.lesson} 课</span>}
-                <div>
-                  <h3>{n.title}</h3>
-                  {n.description && <p>{n.description}</p>}
-                </div>
-              </a>
-            </li>
+<Base title={group.name} description={group.desc} section={group.id}>
+  <div class="wrap wide">
+    <h1>{group.name}</h1>
+    <p class="muted">{group.desc}</p>
+    {catalog.map((course, i) => (
+      <section class="course">
+        <small>{number(i + 1)} · {course.entries.length} 篇</small>
+        <h2><a href={course.href}>{course.name}</a></h2>
+        <p>{course.desc}</p>
+        {course.intro && <a class="course-link" href={course.intro.href}>导读 · {course.intro.title} →</a>}
+        <div class="stages">
+          {course.stages.map((stage, j) => (
+            <div>
+              <h3><span>{number(j + 1)}</span>{stage.title}<small>{stage.items.length} 篇</small></h3>
+              <ol>
+                {stage.items.map(n => (
+                  <li><a href={n.href}><span>{number(n.lesson!)}</span>{n.shortTitle ?? n.title}</a></li>
+                ))}
+              </ol>
+            </div>
           ))}
-        </ol>
+        </div>
+        <a class="course-link" href={course.href}>查看专题目录 →</a>
       </section>
     ))}
-    {!entries.length && <p class="lead">这个专题还没有公开笔记。</p>}
+    {standalone.map((n, i) => (
+      <section class="course standalone">
+        <small>{number(catalog.length + i + 1)} · 1 篇</small>
+        <h2><a href={n.href}>{n.shortTitle ?? n.title}</a></h2>
+        <p>{n.description}</p>
+        <a class="course-link" href={n.href}>开始阅读 →</a>
+      </section>
+    ))}
+    {!catalog.length && !standalone.length && <p class="muted">这个系列还没有公开笔记。<a href={import.meta.env.BASE_URL + 'topics/'}>查看其他系列</a></p>}
   </div>
 </Base>

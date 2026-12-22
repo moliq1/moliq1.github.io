@@ -1,28 +1,30 @@
 export const site = {
-  name: 'Mo Notes',
   author: 'Mo',
   github: 'https://github.com/moliq1',
   title: 'AI 与技术笔记',
   description: '我是 Mo，一名算法工程师。这里记录我读论文、拆解 Agent 源码和做实验的过程。',
 };
+
+// Keep existing /topics/... series URLs so bookmarks still work.
+export const series = [
+  { id: 'llm', name: '大模型原理', desc: '模型架构、训练与推理' },
+  { id: 'agent', name: 'Agent 开发', desc: '从一次模型调用出发，逐步写出能使用工具、管理会话和加载插件的 Agent。' },
+  { id: 'papers', name: '论文研读', desc: '论文精读与实验复现' },
+  { id: 'engineering', name: '工程实践', desc: '源码解析与开发经验' },
+].map(s => ({ ...s, href: import.meta.env.BASE_URL + 'topics/' + s.id + '/' }));
+
 export const topics = [
   {
-    id: 'llm',
-    name: '大模型原理',
-    desc: '模型架构、训练与推理',
-    keywords: 'LLM Transformer attention 注意力 语言模型',
+    id: 'deepseek-harness',
+    series: 'agent',
+    name: 'DeepSeek Harness - Cordis 入门',
+    desc: '从 Cordis 的插件机制入手，跟着一次请求看清 Agent 如何调用模型和工具，再动手写一个自己的 Harness。',
+    stages: [
+      { start: 1, title: '跑通主循环', desc: '从用户提问到工具返回结果' },
+      { start: 5, title: '管理状态与插件', desc: '保存对话，组装服务与依赖' },
+      { start: 9, title: '控制执行流程', desc: '处理事件与取消，完成综合实战' },
+    ],
   },
-  {
-    id: 'agent',
-    name: 'Agent 开发',
-    desc: '从一个最小 Agent 循环出发，逐步理解 DeepSeek Harness 的模块化架构、Cordis、工具、会话与上下文管理。',
-    keywords: 'Harness MCP Skills 智能体 框架',
-  },
-  { id: 'papers', name: '论文研读', desc: '论文精读与实验复现', keywords: 'paper research 研究' },
-  {
-    id: 'engineering',
-    name: '工程实践',
-    desc: '源码解析与开发经验',
-    keywords: '编程 Python TypeScript 源码 部署',
-  },
-] as const;
+].map(t => ({ ...t, href: import.meta.env.BASE_URL + t.id + '/' }));
+
+export const number = (n: number) => String(n).padStart(2, '0');

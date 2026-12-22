@@ -1,4 +1,4 @@
-name: Build and publish Mo Notes
+name: Build and publish learning site
 on:
   push:
     branches: [main]
@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mo-notes-${{ github.ref }}
+  group: learning-site-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

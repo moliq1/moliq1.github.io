@@ -2,8 +2,10 @@
 title: "Effect、资源作用域与取消"
 date: "2026-12-17"
 description: "将定时器、异步连接、后台任务绑定到一次激活，通过 AbortSignal、LIFO 和 join 处理清理竞态。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "资源作用域与取消"
+subtitle: "Resource Scopes & Cancellation"
+topic: deepseek-harness
 lesson: 11
 tags: [Cordis, Effect, ResourceScope, AbortSignal, Cancellation]
 draft: false

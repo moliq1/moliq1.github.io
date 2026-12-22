@@ -1,15 +1,19 @@
 ---
-title: "Cordis 快速入门：从插件组装到动态生命周期"
+title: "Cordis 入门：从插件组装到动态生命周期"
 date: "2026-12-17"
 description: "用公司部门的类比快速理解 Context、Plugin、Service、DI、Fiber、Effect，以及它与 Pi Agent 扩展方式的区别。"
-topic: agent
+series: agent
+topic: deepseek-harness
+lesson: 0
+shortTitle: "Cordis 入门"
+subtitle: "A Practical Introduction to Cordis"
 tags: [Cordis, DeepSeek Harness, Pi Agent, DI, 生命周期]
 draft: false
 ---
 
 我已经知道 Agent Loop、工具调用和模型适配器各自负责什么。进一步学习 Harness 时，我最想弄清楚的是：**为什么需要 Cordis？它在已有 Agent 模块之外解决了什么问题？**
 
-这是一个快速建立直觉的笔记；代码是概念示意或个人教学实现的接口，并非完整框架的兼容实现。更深入的手写过程见 [DeepSeek Harness 系列课程](/topics/agent/) 的第 7–11 课。
+这是一个快速建立直觉的笔记；代码是概念示意或个人教学实现的接口，并非完整框架的兼容实现。更深入的手写过程见 [本专题](/deepseek-harness/) 的第 7–11 课。
 
 ## 一家公司是怎样组装起来的？
 

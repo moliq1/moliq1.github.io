@@ -2,8 +2,10 @@
 title: "手写 Mini Cordis：Context 与 Plugin"
 date: "2026-12-16"
 description: "理解根与子 Context、插件定义身份、Runtime 和 Fiber 实例，从一套最小插件系统开始。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "手写 Mini Cordis"
+subtitle: "Context & Plugins"
+topic: deepseek-harness
 lesson: 7
 tags: [Cordis, Context, Plugin, Runtime, Fiber, Proxy]
 draft: false

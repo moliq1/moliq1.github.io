@@ -1,33 +1,16 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { topics } from '../../lib/site';
-import { notes } from '../../lib/notes';
-const groups = topics.map(topic => ({
-  ...topic, entries: notes.filter(n => n.topic === topic.id),
-}));
-const planned = groups.filter(t => !t.entries.length);
+import { published, notes, seriesLinks } from '../../lib/notes';
 ---
-
-<Base title="技术专题" section="topics">
-  <div class="wrap column">
-    <h1>技术专题</h1>
-    {groups.filter(t => t.entries.length).map(t => (
-      <section class="topic">
-        <div class="section-title">
-          <h2><a href={import.meta.env.BASE_URL + 'topics/' + t.id + '/'}>{t.name}</a></h2>
-          <a href={import.meta.env.BASE_URL + 'topics/' + t.id + '/'}>{t.entries.length} 篇笔记 →</a>
-        </div>
-        <p>{t.desc}</p>
-        <p class="topic-latest"><a href={import.meta.env.BASE_URL + 'topics/' + t.id + '/'}>查看专题目录 →</a></p>
+<Base title="全部系列" section="topics">
+  <div class="wrap">
+    <h1>全部系列</h1>
+    {published.map(s => (
+      <section class="listing">
+        <h2><a href={s.href}>{s.name}</a><small>{notes.filter(n => n.series === s.id).length} 篇</small></h2>
+        <p class="muted">{s.desc}</p>
+        {seriesLinks(s.id).map(link => <a class="entry" href={link.href}>{link.name} →</a>)}
       </section>
     ))}
-    {planned.length > 0 && (
-      <section class="planned">
-        <h2>计划中的专题</h2>
-        <dl>
-          {planned.map(t => <div><dt>{t.name}</dt><dd>{t.desc}</dd></div>)}
-        </dl>
-      </section>
-    )}
   </div>
 </Base>

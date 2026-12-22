@@ -2,8 +2,10 @@
 title: "Service 与依赖注入：插件如何协同"
 date: "2026-12-17"
 description: "在 Mini Cordis 中增加服务容器、Inject 声明、服务快照与依赖传播，实现模型热插拔。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "服务与依赖注入"
+subtitle: "Services & Dependency Injection"
+topic: deepseek-harness
 lesson: 8
 tags: [Cordis, Service, DI, Inject, 服务注册表]
 draft: false

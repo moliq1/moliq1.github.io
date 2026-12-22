@@ -2,8 +2,10 @@
 title: "LLM Adapter 与 Streaming"
 date: "2026-12-15"
 description: "从字节流到 SSE 事件，再到标准化模型增量，处理文本、分片 tool call 和取消。"
-topic: agent
-series: "DeepSeek Harness：从原理到实战"
+series: agent
+shortTitle: "模型适配与流式输出"
+subtitle: "Model Adapters & Streaming"
+topic: deepseek-harness
 lesson: 3
 tags: [SSE, Streaming, Adapter, AsyncIterator, Ollama]
 draft: false

@@ -101,43 +101,23 @@
       });
       progress.style.transform = 'scaleX(' + fraction + ')';
     }
-    const list = wrap.querySelector('.lesson-links');
-    const currentLesson = list?.querySelector('[aria-current="page"]');
-    if (list && currentLesson) {
-      const top = currentLesson.getBoundingClientRect().top - list.getBoundingClientRect().top;
-      if (top < 0 || top + currentLesson.offsetHeight > list.clientHeight) {
-        const item = currentLesson.previousElementSibling || currentLesson;
-        list.scrollTop = item.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
-      }
-    }
     const clean = new AbortController();
     release = () => clean.abort();
     for (const name of ['scroll', 'resize'])
       window.addEventListener(name, update, { passive: true, signal: clean.signal });
     article.addEventListener('toggle', update, { capture: true, signal: clean.signal });
     for (const el of article.querySelectorAll('[data-lab]')) lab(el);
-    const buttons = [...article.querySelectorAll('[data-size]')];
-    let size = 0;
-    try {
-      size = Number(localStorage.getItem('mo-size')) || 0;
-    } catch {}
-    function resize(delta) {
-      size = Math.min(3, Math.max(-1, size + delta));
-      if (size === 0) article.style.removeProperty('--reading-size');
-      else article.style.setProperty('--reading-size', 1.125 + size * 0.14 + 'rem');
-      buttons.forEach((b) => (b.disabled = b.dataset.size === '1' ? size === 3 : size === -1));
-      try {
-        localStorage.setItem('mo-size', String(size));
-      } catch {}
-      update();
-    }
-    buttons.forEach((b) => (b.onclick = () => resize(Number(b.dataset.size))));
-    resize(0);
-    for (const link of article.querySelectorAll('.compact-toc a')) {
-      link.onclick = () => {
-        link.closest('details').open = false;
-      };
-    }
+    update();
+    const menu = article.querySelector('.reader-menu');
+    document.addEventListener('click', e => {
+      if (!menu.contains(e.target) || e.target.closest('a')) menu.open = false;
+    }, { signal: clean.signal });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
+    }, { signal: clean.signal });
     for (const pre of article.querySelectorAll('pre')) {
       const copy = document.createElement('button');
       copy.textContent = '复制';
