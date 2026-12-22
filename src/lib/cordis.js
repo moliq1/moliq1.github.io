@@ -46,11 +46,11 @@
         const denied = step >= 2 && !model;
         node('log',step ? true : null,step === 3 ? '记录返回结果与耗时' : step ? '已记录请求' : '等待请求');
         node('check',step < 2 ? null : model,step < 2 ? '等待检查' : model ? '通过，继续' : '拒绝，直接返回');
-        node('run',step === 3 && model ? true : null,denied ? '已跳过' : step === 3 ? '模拟搜索完成' : '等待放行');
+        node('run',step === 3 && model ? true : null,denied ? '已跳过' : step === 3 ? '模拟执行完成' : '等待放行');
         output.textContent = step === 0 ? '选择审批结果，然后逐步跟踪请求。切换选项会重新开始。' :
           step === 1 ? '日志插件开始计时，将请求交给权限插件。' :
           step === 2 ? (model ? '权限插件调用 next()，请求可以到达工具。' : '权限插件没有调用 next()，请求到此为止。') :
-          model ? '搜索结果返回日志插件，记录耗时。' : '拒绝结果也会返回日志插件。工具执行次数为 0。';
+          model ? '模拟执行结果返回日志插件，记录耗时。' : '拒绝结果也会返回日志插件。工具执行次数为 0。';
         next.textContent = ['发起请求','检查权限',denied ? '返回拒绝结果' : '模拟执行并返回','再走一遍'][step];
       }
     }
