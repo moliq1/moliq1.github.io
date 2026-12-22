@@ -109,9 +109,6 @@
     for (const el of article.querySelectorAll('[data-lab]')) lab(el);
     update();
     const menu = article.querySelector('.reader-menu');
-    document.addEventListener('click', e => {
-      if (!menu.contains(e.target) || e.target.closest('a')) menu.open = false;
-    }, { signal: clean.signal });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && menu.open) {
         menu.open = false;
