@@ -1,0 +1,54 @@
+.cd {
+  --good: light-dark(#08675d,#83d9c4);
+  margin: 1.8em 0;
+  padding: clamp(12px,3vw,24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font: 14px/1.6 system-ui, sans-serif;
+  text-align: left;
+  background: var(--paper);
+  color: var(--ink);
+}
+.cd figcaption { font-size: 15px; font-weight: 650; margin-bottom: 16px; }
+.cd .grid-c { display:grid; grid-template-columns:repeat(var(--cols,2),minmax(0,1fr)); gap:8px; }
+.cd .node, .cd button {
+  padding: 9px 5px;
+  text-align:center;
+  background:var(--wash);
+  border:1px solid var(--line);
+  border-radius:7px;
+  font-weight:550;
+  display:grid;
+  align-content:center;
+  min-width:0;
+}
+.cd small {display:block; font-size:12px; font-weight:400; color:var(--soft)}
+.cd .on, .cd [aria-pressed=true] {background:var(--tint); border-color:var(--edge); color:var(--good)}
+.cd .wait {color:var(--accent)}
+.cd .flow {text-align:center;color:var(--soft);font-size:12px;line-height:2.45}
+.cd .flow::after {content:" ↓";font-size:14px}
+.cd .panel {border:1px solid var(--line);padding:9px;border-radius:9px;min-width:0;text-align:center}
+.cd .panel b {display:block;margin-bottom:8px}
+.cd .panel .node+.node {margin-top:5px}
+.cd .tip, .cd output {display:block;color:var(--soft);margin-top:14px;font-size:13px}
+.cd output {border-top:1px solid var(--line); padding-top:11px}
+.cd .actions {display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.cd button {border-color:var(--muted);background:var(--paper);font-size:14px;min-height:44px}
+.cd button:hover {border-color:var(--good)}
+.cd button small {text-decoration:underline;text-underline-offset:3px}
+.cd .actions button {padding:7px 13px}
+.cd button.primary {background:var(--ink);color:var(--paper)}
+.cd .lane {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+.cd .lane .node {margin-top:4px}
+.cd .lane .node:first-child {margin:0}
+.cd .row-c {display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:8px 0}
+.cd .row-c span:last-child {color:var(--good)}
+.cd .off span:last-child {color:var(--soft)}
+.cd .off span:first-child {text-decoration:line-through}
+@media(max-width:540px) {
+  .cd .grid-c {gap:5px}
+  .cd .node,.cd button {font-size:13px}
+  .cd .panel {padding:5px}
+  .cd .panel .grid-c {grid-template-columns:1fr}
+  .cd .node {padding:8px 3px}
+}

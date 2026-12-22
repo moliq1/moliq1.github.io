@@ -1,4 +1,6 @@
 ---
+import cordisStyle from '../../styles/cordis.css?raw';
+import cordisDemos from '../../lib/cordis.js?raw';
 import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
 import ParentLink from '../../components/ParentLink.astro';
@@ -38,7 +40,9 @@ const lessonLabel = note.lesson === 0 ? '导读' : note.lesson ? '第 ' + number
           <p>{lessonLabel}{lessonLabel && note.subtitle && ' · '}<span lang="en">{note.subtitle}</span></p>
         )}
       </header>
+      {note.slug === 'cordis-quickstart' && <style is:inline set:html={cordisStyle} />}
       <div class="prose"><Content /></div>
+      {note.slug === 'cordis-quickstart' && <script is:inline set:html={cordisDemos} />}
       {(previous || next) && (
         <nav class="end-nav" aria-label="连续阅读">
           {previous && <a rel="prev" href={previous.href}><span>← 上一篇</span>{previous.shortTitle ?? previous.title}</a>}
