@@ -25,6 +25,15 @@ export const topics = [
       { start: 9, title: '控制执行流程', desc: '处理事件与取消，完成综合实战' },
     ],
   },
+  {
+    id: 'lobsterai-practice',
+    series: 'agent',
+    name: 'DeepSeek Harness - LobsterAI 实战',
+    desc: '从 LobsterAI 的真实源码出发，学习如何嵌入、裁剪和扩展 DeepSeek Harness，构建完整的 Agent 产品。',
+    stages: [
+      { start: 1, title: '项目认识与运行时集成', desc: '了解产品架构、运行时与 Cordis Bundle' },
+    ],
+  },
 ].map(t => ({ ...t, href: import.meta.env.BASE_URL + t.id + '/' }));
 
 export const number = (n: number) => String(n).padStart(2, '0');

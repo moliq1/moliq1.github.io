@@ -12,7 +12,7 @@ export function getStaticPaths() {
   return notes.map(n => ({ params: { slug: n.slug } }));
 }
 const note = notes.find(n => n.slug === Astro.params.slug)!;
-const hasLab = /^harness-\d{2}$/.test(note.slug);
+const hasLab = /^harness-\d{2}$/.test(note.slug) || note.topic === 'lobsterai-practice';
 const { Content, getHeadings } = note.file;
 const headings = getHeadings().filter(h => [2, 3].includes(h.depth));
 const group = series.find(s => s.id === note.series)!;

@@ -1,6 +1,6 @@
 # AI 与技术笔记
 
-中文 Astro 静态学习网站。顶部展示已发布的系列，每个系列可收录多个专题与独立笔记。「Agent 开发」下设一个「DeepSeek Harness - Cordis 入门」专题，含一篇导读和十二课。
+中文 Astro 静态学习网站。顶部展示已发布的系列，每个系列可收录多个专题与独立笔记。「Agent 开发」下设「DeepSeek Harness - Cordis 入门」（一篇导读和十二课）与「DeepSeek Harness - LobsterAI 实战」两个专题。
 
 ## 本地使用
 
@@ -49,7 +49,7 @@ draft: true
 ## 修改个人信息
 
 - `src/lib/site.ts` 管理作者、简介、GitHub 链接、系列和专题。
-- 首页按系列展示，已有公开文章的系列可点击进入，其他系列列在「计划中的系列」。系列总览 `/topics/`、系列页 `/topics/agent/`、专题目录 `/deepseek-harness/`、笔记归档 `/archive/` 和关于我 `/about/` 均为独立静态页面。旧首页锚点会自动跳转到相应页面。
+- 首页按系列展示，已有公开文章的系列可点击进入，其他系列列在「计划中的系列」。系列总览 `/topics/`、系列页 `/topics/agent/`、专题目录 `/deepseek-harness/` 和 `/lobsterai-practice/`、笔记归档 `/archive/` 和关于我 `/about/` 均为独立静态页面。旧首页锚点会自动跳转到相应页面。
 - `src/pages/notes/[slug].astro` 是文章模板。`src/styles/reading.css` 控制阅读排版，`src/lib/reader.js` 负责进度、目录、示例和代码复制。
 - `src/styles/site.css` 控制全站配色与布局，`src/styles/home.css` 控制首页。站点使用系统字体。首页 Agent 开发系列的分层示意图由 `src/components/Layers.astro` 绘制。
 - 按 ⌘ K 或 Ctrl K 打开搜索，方向键选择，回车打开，Esc 关闭。
