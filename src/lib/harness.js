@@ -105,7 +105,7 @@
 
 
 // LobsterAI lesson 1: focused, local demonstrations (not real DSH execution).
-(() => {
+;(() => {
   const fmt = n => n.toLocaleString('en-US')
   function record(label, value) {
     const row = document.createElement('div')
