@@ -20,9 +20,9 @@ draft: false
 | 版本 | 实验目标 | 先暂时忽略什么 |
 | --- | --- | --- |
 | V1 | 一次模型调用 | 历史与工具 |
-| V2 | 多轮消息历史 | 流式处理与外部工具 |
-| V3 | 消费流式 chunk、识别调用意图 | 真正执行工具 |
-| V4 | 聚焦工具反馈触发下一轮的循环 | 完整消息历史 |
+| V2 | 工具调用与模型反馈循环 | 持久会话与流式处理 |
+| V3 | 多轮会话事件与消息投影 | 工具与流式处理 |
+| V4 | 消费流式 chunk、工具反馈模拟 | 完整消息历史 |
 | V5 | 集成模型、工具、会话、流式循环 | SSE、自动生命周期和生产权限 |
 
 先观察各个独立实验，再将它们组合。V3、V4 是聚焦示例，不要求每一级都已经具备前后所有功能。
@@ -96,11 +96,15 @@ V5 的 agent.ts 是调度核心，llm.ts、tools.ts、session.ts 分别提供独
 
 实践：增加一个故意失败的工具，令循环产生结构化错误而非伪造成功。再让 Mock 永远要求工具，检查上限是否生效。下一课把离线模型替换为真正的流式适配层。
 
-## 配套工程与源码
+## V1：从最小模型调用开始
 
-[下载第 2 课完整 TypeScript 工程（ZIP）](/examples/harness-02.zip)
+Python 程序员学习 TypeScript Agent，首先要理解异步函数的返回值。执行一次网络请求时，不能立即拿到答案；Promise 代表未来才能获得的值。一个 async 函数无论内部 return 的是普通值还是异步数据，外部都得到 Promise。
 
-解压后进入 `harness-02` 目录。下列文件可以直接展开阅读，工程中还包含其余模块和自动化测试。
+Promise 有 pending、fulfilled、rejected 三种状态。调用 async 函数会立即得到 Promise，await 暂停当前异步函数，等待 Promise 完成，不会让整个 JavaScript 线程睡眠。Promise 的异常在 await 位置抛出，可以通过 try/catch 捕获。
+
+<figure class="hx"><figcaption>Promise 与 await 的执行顺序</figcaption><div class="hx-map"><div><span>调用 async<small>立即返回 Promise</small></span></div><div><span>pending<small>计时器或网络等待</small></span></div><div><span>fulfilled / rejected<small>await 恢复</small></span></div></div><section data-scenarios="[[&quot;成功&quot;, [&quot;A｜调用前&quot;, &quot;pending｜mockLLM 开始等待&quot;, &quot;B｜已拿到 Promise&quot;, &quot;fulfilled｜结果准备好&quot;, &quot;C｜await 获得字符串&quot;]], [&quot;失败&quot;, [&quot;A｜调用异步函数&quot;, &quot;pending｜等待&quot;, &quot;rejected｜抛出 Error&quot;, &quot;catch｜await 处捕获异常&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 模拟执行</b><div class="hx-buttons"><button type="button">成功</button><button type="button">失败</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
+
+运行 `node v1.ts`，预期按 A、B、C 顺序打印。B 是已经取得 Promise，而不是已经取得模型结果。
 
 <details><summary>v1.ts · 12 行</summary>
 
@@ -120,6 +124,25 @@ console.log('C:', answer)
 ```
 
 </details>
+
+## V2：加入 Tool Calling，让结果重新进入模型
+
+如果模型只是直接返回一句话，程序只需调用一次。但是回答需要查询时间时，模型会返回两种不同的内容：文本或工具调用。工具调用不是函数对象，而是名称、调用 ID 和参数字符串。
+
+```ts
+type ToolCall = { id: string; name: string; arguments: string }
+type Response =
+  | { type: 'text'; text: string }
+  | { type: 'tool-call'; call: ToolCall }
+```
+
+这就是 TypeScript 判别联合类型。if 检查 response.type 时，编译器可以精确判断 response.text 或 response.call 哪个字段合法。使用 Map 保存工具函数，相当于 Python 的字典，找不到时返回 undefined。
+
+执行工具之前先解析模型输出的参数字符串，处理 JSON.parse 失败与工具不存在等情况。参数来自模型，不能假设它已经是 TypeScript 类型中声明的对象。第二课暂时没有通用 Schema 验证；第四课补上。
+
+<figure class="hx"><figcaption>V2 的 Tool Calling 循环</figcaption><div class="hx-map"><div><span>messages<small>user</small></span></div><div><span>Mock LLM<small>返回 Response</small></span></div><div><span>text<small>停止</small></span><span>tool-call<small>执行</small></span></div><div><span>messages<small>assistant + tool</small></span></div></div><section data-scenarios="[[&quot;请求时间&quot;, [&quot;step 1｜user: 现在几点？&quot;, &quot;Response｜tool-call get_time&quot;, &quot;messages｜append assistant call_1&quot;, &quot;Tool｜Map.get、JSON.parse、执行&quot;, &quot;messages｜append tool call_1&quot;, &quot;step 2｜Mock 看到结果&quot;, &quot;Response｜text，循环停止&quot;]], [&quot;未知工具&quot;, [&quot;Response｜tool-call missing&quot;, &quot;Map｜未找到名称&quot;, &quot;catch｜工具错误&quot;, &quot;messages｜带相同 call ID 的错误回填&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 模拟执行</b><div class="hx-buttons"><button type="button">请求时间</button><button type="button">未知工具</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
+
+下面的程序已经接近最小 Agent。每次循环重新调用模型，先记录 assistant 调用，再执行工具，最后追加匹配 call.id 的 tool 消息。无需网络，Mock 模拟一轮到两轮的决策。
 
 <details><summary>v2.ts · 52 行</summary>
 
@@ -180,6 +203,23 @@ console.log(await runAgent('现在几点？'))
 
 </details>
 
+`node v2.ts` 会出现“模型调用: 1”、“执行工具: get_time”、“模型调用: 2”，然后打印回答。这是两次模型调用，而不是两次独立的用户输入。for 循环的最大步数限制模型无限请求工具。
+
+## V3：让 Agent 拥有会话
+
+如果每次用户输入都重新创建 messages 数组，模型就看不到之前的对话。最简单的做法是复用数组。但这次用事件日志思路：Session 存放每次发生的事件，deriveMessages() 将事件转换成模型理解的消息。
+
+<figure class="hx"><figcaption>V3：Session 事件日志与消息投影</figcaption><div class="hx-map"><div><span>append<small>增加事件</small></span></div><div><span>log<small>事实历史</small></span></div><div><span>deriveMessages<small>映射成 messages</small></span></div></div><section data-scenarios="[[&quot;同一会话&quot;, [&quot;event 1｜user：我叫小明&quot;, &quot;event 2｜assistant：收到&quot;, &quot;event 3｜user：我第一句话是什么？&quot;, &quot;derive｜三个历史事件变成模型消息&quot;, &quot;Mock｜你的第一句话是：我叫小明&quot;]], [&quot;另一会话&quot;, [&quot;Session A｜保存我叫小明&quot;, &quot;Session B｜新创建空日志&quot;, &quot;event｜B 中问第一句话&quot;, &quot;Mock｜B 的历史没有 A 的名字&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 模拟执行</b><div class="hx-buttons"><button type="button">同一会话</button><button type="button">另一会话</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
+
+```ts
+type SessionEvent = { type: 'user' | 'assistant'; text: string }
+readonly log: (SessionEvent & { ts: number })[] = []
+```
+
+交叉类型 A & B 表示同时具备 A 与 B 的字段。readonly 禁止把 log 重新指向另一个数组，但不使数组内容不可修改，仍能 push。spread `{ ...event, ts: Date.now() }` 将事件字段复制到新对象，再添加时间戳。map 建立每条事件与模型消息之间的映射；find 返回第一条满足条件的元素或 undefined。
+
+`node v3.ts`：输入“我叫小明”之后，再问“我第一句话是什么？”。把两次 runAgent 使用的 session 改为不同对象比较结果。会话存储事实历史，给模型的 messages 是投影；后续上下文压缩可以产生较短的请求副本，不意味着必须删除真实事件。
+
 <details><summary>v3.ts · 33 行</summary>
 
 ```ts
@@ -219,6 +259,25 @@ console.log(session.log)
 ```
 
 </details>
+
+## V4：从一次返回变成 Streaming
+
+真实模型通常不需要等整段文字生成才返回。为避免 UI 等数秒才显示完整答案，程序应能按增量消费输出。普通 generator 使用 function* 和 yield；async generator 使用 async function* 和 yield，可在两次产出之间 await。
+
+```ts
+async function* demo() {
+  yield '你'
+  await new Promise<void>(resolve => setTimeout(resolve, 100))
+  yield '好'
+}
+for await (const token of demo()) console.log(token)
+```
+
+每次调用 next() 都会得到一个 Promise，结果包含 value 与 done。for await...of 自动做这个循环。函数返回 AsyncIterable，而非 Promise&lt;string[]&gt;；后者只能在整个数组准备就绪后返回。
+
+<figure class="hx"><figcaption>async generator 逐步消费</figcaption><div class="hx-map"><div><span>async function*<small>生产者</small></span></div><div><span>next()<small>Promise&lt;IteratorResult&gt;</small></span></div><div><span>for await<small>消费者</small></span></div><div><span>onDelta<small>界面</small></span></div></div><section data-scenarios="[[&quot;文本流&quot;, [&quot;next 1｜value=已经, done=false&quot;, &quot;next 2｜value=获取, done=false&quot;, &quot;next 3｜value=时间。, done=false&quot;, &quot;next 4｜done=true&quot;, &quot;final｜已经获取时间。&quot;]], [&quot;工具流&quot;, [&quot;next｜tool-call get_time&quot;, &quot;done｜本步流结束&quot;, &quot;execute｜得到工具结果&quot;, &quot;下一次 stream｜开始文本流&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 模拟执行</b><div class="hx-buttons"><button type="button">文本流</button><button type="button">工具流</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
+
+V4 不试图同时实现全部历史，仅用 hasToolResult 模拟工具执行是否完成。AgentLoop 一边聚合 text，一边将每个 delta 通过 onDelta 回调通知宿主；把工具调用保存到 calls，等流消费完成再执行。
 
 <details><summary>v4.ts · 40 行</summary>
 
@@ -266,6 +325,64 @@ console.log('final:', answer)
 ```
 
 </details>
+
+## V5：拆开模块，演化为一个 Mini Harness
+
+把前四个实验组合起来之后，结构如下：
+
+```text
+v5/main.ts           组合根，创建依赖与会话
+    ├── agent.ts     AgentLoop（调度）
+    │   ├── llm.ts   LlmRuntime -> LlmAdapter / MockAdapter
+    │   ├── tools.ts ToolRuntime，注册表
+    │   └── session.ts Session，事件和消息投影
+    ├── types.ts     共享数据契约
+    └── test.ts      离线测试
+```
+
+<figure class="hx"><figcaption>V5 依赖注入</figcaption><div class="hx-map"><div><span>main.ts<small>创建所有实例</small></span></div><div><span>AgentLoop<small>构造函数接收依赖</small></span></div><div><span>LlmRuntime<small>Adapter</small></span><span>ToolRuntime<small>注册表</small></span><span>Session<small>事件</small></span></div></div><section data-scenarios="[[&quot;Mock&quot;, [&quot;main｜new MockAdapter&quot;, &quot;LlmRuntime｜接收 adapter&quot;, &quot;AgentLoop｜不关心实现&quot;, &quot;运行｜完全离线&quot;]], [&quot;更换模型&quot;, [&quot;main｜new OpenAICompatibleAdapter（后续）&quot;, &quot;LlmRuntime｜同一个接口&quot;, &quot;AgentLoop｜代码不变&quot;, &quot;运行｜连接真实 provider&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 模拟执行</b><div class="hx-buttons"><button type="button">Mock</button><button type="button">更换模型</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
+
+main.ts 先创建 LlmRuntime、ToolRuntime，注册 get_time，再把依赖作为对象传给 AgentLoop，这就是手动 DI。模型更换时只需要让适配器实现同一 LlmAdapter 接口；新工具通过 register 增加。AgentLoop 不必知道工具如何实现时间查询。接口返回 AsyncIterable，适配器可以来自 Mock，也可以在下一课换成基于 fetch 的真实模型。
+
+LlmRuntime.stream() 不自己生成文字，它调用 adapter.stream()。ToolRuntime 的 register 返回一个函数，此函数闭包捕获本次工具名称，调用时注销工具。list() 使用对象解构只返回模型需要的 name、description、parameters，不把 execute 函数发送给模型。
+
+Session.deriveMessages() 将 user、assistant、tool-result 三类事件投影成三类消息。AgentLoop.run 参数含 session 和 onDelta，不将会话绑死到全局变量。每次模型请求前重新建立 system prompt 和消息历史，并重新从工具注册表获取可用工具。工具执行结果始终匹配原 ID。
+
+## 自动化测试：测试调度而不是大模型
+
+[MoliDSH · 第二课完整工程](https://github.com/moliq1/MoliDSH/tree/main/lessons/lesson-02)
+
+```sh
+git clone https://github.com/moliq1/MoliDSH.git
+cd MoliDSH/lessons/lesson-02
+node v1.ts
+node v2.ts
+node v3.ts
+node v4.ts
+node v5/main.ts
+node v5/test.ts
+```
+
+测试稳定是因为可以注入确定性的 MockAdapter、固定的 now()。这类似 Python pytest 的 fixture：把不可控的外部时间和网络转换成可预期的输入。检查调用次数、履历角色顺序、工具 ID、一份会话中的追问、工具能否注销、未知调用和循环上限，不只是最终文本。
+
+### 动手实践
+
+- 增加 add 工具，模拟参数 a=12、b=30；补测试比较结果 42。
+- 模拟模型连续请求两个工具，不要让第一条工具执行以后直接结束；断言结果仍关联各自 ID。
+- 编写一个异步生成器，每 100 ms 返回一个字符，使用 for await 消费它。
+- 在两个独立 Session 分别保存不同的名字，验证它们互不影响。
+- 增加一个返回错误的工具，再观察模型拿到的消息。如果 Mock 一直要求工具，验证 maxSteps 能结束循环。
+- 实现一个 EchoAdapter，不修改 AgentLoop，替换 main.ts 中的 adapter，验证接口隔离。
+
+## 对照框架的真实模块划分
+
+参考工程的 packages/agent-loop/src/index.ts 中，AgentLoop 继承 Service 并使用 static inject 声明四个依赖，运行时通过 ctx 获取服务。第二课的 v5/agent.ts 采用构造函数手动传入 llm、tools、systemPrompt，并由 run 接收 session。参考实现通过 ctx.emit('agent/text-delta', ...) 广播文本增量，而我们的 onDelta 是直接注入的回调。packages/llm/src/index.ts 的 LlmRuntime 按 provider 注册和选择 adapter，外层还有 llm/stream waterfall；第二课只注入单个 adapter。工具与 Session 路径和职责对应，但本课不声称实现 Cordis 的插件生命周期。一个小而完整的 AgentLoop 才是后续课程扩展的起点。[参考资料](https://github.com/moliq1/MoliDSH/blob/main/docs/references.md)。
+
+## 配套工程与源码
+
+[下载第 2 课完整 TypeScript 工程（ZIP）](/examples/harness-02.zip)
+
+解压后进入 `harness-02` 目录。下列文件可以直接展开阅读，以下包含完整 TypeScript 源文件及自动化测试；package.json 与配置见仓库。
 
 <details><summary>v5/agent.ts · 38 行</summary>
 
@@ -404,6 +521,114 @@ export function installTime(tools: ToolRuntime, now = () => new Date().toLocaleS
 
 </details>
 
+
+
+<details><summary>v5/main.ts · 16 行</summary>
+
+```ts
+import { LlmRuntime, MockAdapter } from './llm.ts'
+import { ToolRuntime, installTime } from './tools.ts'
+import { AgentLoop } from './agent.ts'
+import { Session } from './session.ts'
+
+const llm = new LlmRuntime(new MockAdapter())
+const tools = new ToolRuntime()
+installTime(tools)
+const agent = new AgentLoop({ llm, tools, systemPrompt: () => '你是一个助手，需要时使用工具。' })
+const session = new Session()
+let visible = ''
+const answer = await agent.run(session, '现在几点？', delta => { visible += delta })
+console.log('流式累计:', visible)
+console.log('最终回答:', answer)
+console.log('会话日志:', session.log)
+console.log(await agent.run(session, '我第一句话是什么？'))
+```
+
+</details>
+
+<details><summary>v5/test.ts · 54 行</summary>
+
+```ts
+import { AgentLoop } from './agent.ts'
+import { LlmRuntime, MockAdapter } from './llm.ts'
+import { Session } from './session.ts'
+import { ToolRuntime, installTime } from './tools.ts'
+import type { Chunk, GenerateOptions, LlmAdapter } from './types.ts'
+
+function equal(actual: unknown, expected: unknown, label: string) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`)
+  }
+  console.log('PASS', label)
+}
+let modelCalls = 0, toolCalls = 0
+const mock = new MockAdapter()
+const counted: LlmAdapter = {
+  stream(options) { modelCalls++; return mock.stream(options) },
+}
+const tools = new ToolRuntime()
+const uninstall = installTime(tools, () => { toolCalls++; return '12:00:00' })
+const llm = new LlmRuntime(counted)
+const deps = { llm, tools, systemPrompt: () => 'test' }
+const agent = new AgentLoop(deps)
+const session = new Session()
+let delta = ''
+const result = await agent.run(session, '现在几点？', s => { delta += s })
+equal(result, '工具返回：12:00:00', '工具结果进入最终回答')
+equal(modelCalls, 2, '两轮模型调用')
+equal(toolCalls, 1, '工具只执行一次')
+equal(delta, result, '流式累计等于最终回答')
+equal(session.log.map(e => e.type), ['user','assistant','tool-result','assistant'], '事件顺序')
+const call = session.deriveMessages()[1]
+const toolResult = session.deriveMessages()[2]
+if (call.role !== 'assistant' || toolResult.role !== 'tool') throw new Error('消息类型不符')
+equal(call.toolCalls?.[0].id, toolResult.toolCallId, '工具调用与结果 ID 对应')
+equal(await agent.run(session, '我第一句话是什么？'), '你的第一句话是：现在几点？', '同一 Session 保留历史')
+equal(await agent.run(new Session(), '你好'), '你好！', '无工具直接回答')
+uninstall()
+equal(tools.list().length, 0, '工具注销')
+equal(await agent.run(new Session(), '现在几点？'), '你好！', '模型不调用已注销工具')
+const bad = await tools.execute({ id: 'bad', name: 'missing', arguments: '{}' })
+equal(bad.includes('未知工具'), true, '未知工具返回错误')
+installTime(tools, () => '12:00:00')
+const malformed = await tools.execute({ id: 'bad-json', name: 'get_time', arguments: '{' })
+equal(malformed.startsWith('工具错误:'), true, '非法 JSON 返回错误')
+let repeats = 0
+const forever: LlmAdapter = {
+  async *stream(_options: GenerateOptions): AsyncIterable<Chunk> {
+    yield { type: 'tool-call', call: { id: `loop_${++repeats}`, name: 'get_time', arguments: '{}' } }
+  },
+}
+const limited = new AgentLoop({ ...deps, llm: new LlmRuntime(forever) }, 2)
+equal(await limited.run(new Session(), 'loop'), '达到最大执行步数', '最大步数保护')
+equal(repeats, 2, '达到上限后不再调用模型')
+console.log('全部通过')
+```
+
+</details>
+
+<details><summary>v5/types.ts · 15 行</summary>
+
+```ts
+export type ToolCall = { id: string; name: string; arguments: string }
+export type Message =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string; toolCalls?: ToolCall[] }
+  | { role: 'tool'; toolCallId: string; content: string }
+export type SessionEvent =
+  | { type: 'user'; text: string }
+  | { type: 'assistant'; text: string; toolCalls?: ToolCall[] }
+  | { type: 'tool-result'; toolCallId: string; name: string; content: string }
+export type Chunk = { type: 'text'; text: string } | { type: 'tool-call'; call: ToolCall }
+export type ToolSchema = { name: string; description: string; parameters: object }
+export type GenerateOptions = { messages: Message[]; tools: ToolSchema[] }
+export interface LlmAdapter {
+  stream(options: GenerateOptions): AsyncIterable<Chunk>
+}
+```
+
+</details>
+
 ### 运行说明与实现边界
 
 Node.js >=22.18，零第三方依赖。无需 API Key。
@@ -411,4 +636,7 @@ Node.js >=22.18，零第三方依赖。无需 API Key。
 运行 `node v1.ts`、`node v2.ts`、`node v3.ts`、`node v4.ts`、`node v5/main.ts`；测试 `node v5/test.ts`。
 Node 22.16 可用 `node --experimental-strip-types <文件>`。
 
-V3、V4 为独立的聚焦实验（V3 暂不执行工具，V4 用布尔变量表示结果已就绪）；V5 合并完整的会话、工具与流式循环。Mock 不是实际 LLM。V5 用手动构造函数注入，不实现 Cordis 的自动生命周期、事件总线、SSE、权限校验等。
+V3、V4 为独立的聚焦实验（V3 专注会话历史，V4 用布尔变量表示结果已就绪）；V5 合并完整的会话、工具与流式循环。Mock 不是实际 LLM。V5 用手动构造函数注入，不实现 Cordis 的自动生命周期、事件总线、SSE、权限校验等。
+
+
+本次整理后在 Node.js 24.24.0 重新运行示例及 14 项离线检查，全部通过。没有重新运行 TypeScript 编译器或实际联网模型/MCP 服务。
