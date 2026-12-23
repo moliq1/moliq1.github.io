@@ -40,3 +40,44 @@
  .hx button{padding:7px 10px}
 }
 .hx select {background:var(--paper);color:var(--ink);border:1px solid var(--line);padding:5px 10px;font:inherit}
+
+/* LobsterAI lesson: scoped diagrams and interactive controls */
+.hx .hx-custom {background:light-dark(#fff3df,#392d20);border-color:light-dark(#d7b174,#9d7541);color:light-dark(#795019,#ffe0ae)}
+.hx-scope {display:grid;gap:12px;padding:18px 20px 20px}
+.hx-group {border:1px solid var(--line);border-radius:7px;background:var(--wash);padding:12px;display:grid;gap:8px}
+.hx-dashed {border-style:dashed}
+.hx-members {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hx-members span {border:1px solid var(--line);border-radius:6px;padding:9px;text-align:center;background:var(--paper);font-weight:600;overflow-wrap:anywhere}
+.hx-members small {display:block;font-weight:400;color:var(--soft)}
+.hx-map span {overflow-wrap:anywhere}
+.hx-parallel>div+div::before {left:25%}
+.hx-parallel>div+div::after {content:'↓';position:absolute;top:-23px;left:75%;transform:translateX(-50%);line-height:22px;color:var(--soft)}
+.hx-lobster-fields {display:grid;gap:8px}
+.hx-lobster-fields label,.hx-lobster-os label {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.hx-budget {display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--wash);margin:12px 0 8px}
+.hx-budget i {display:block;height:100%;flex-shrink:0}
+.hx-budget [data-input],.hx-legend span:first-child::before {background:#39875b}
+.hx-budget [data-output],.hx-legend span:nth-child(2)::before {background:#7298cc}
+.hx-budget [data-reserved],.hx-legend span:nth-child(3)::before {background:#d49b41}
+.hx-legend {display:flex;flex-wrap:wrap;gap:8px 16px;color:var(--soft);font-size:12px}
+.hx-legend span::before {content:'';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.hx-help {font-size:12px;color:var(--soft)}
+.hx-invalid .hx-record:last-child span {color:light-dark(#a52828,#ffb6b6)}
+.hx-checkboxes {display:grid;gap:8px;padding:12px;background:var(--wash);border-radius:7px}
+.hx-checkboxes label {display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+.hx-checkboxes input {width:auto;margin:.35em 0 0;flex:none}
+.hx-compare {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.hx-compare>div {border:1px solid var(--line);border-radius:7px;padding:10px;min-width:0}
+.hx-compare ul {display:grid;gap:6px;list-style:none;padding:0;margin:8px 0 0}
+.hx-compare li {background:var(--wash);padding:7px;border-radius:5px;overflow-wrap:anywhere}
+.hx-compare li[data-state=disabled] {text-decoration:line-through;color:var(--soft)}
+.hx-compare li[data-state=changed] {background:light-dark(#fff3df,#392d20);color:light-dark(#795019,#ffe0ae)}
+.hx-compare li[data-state=added] {background:var(--tint);color:var(--hx-color)}
+.hx-lobster-patch pre {margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:520px) {
+  .hx-scope {padding:12px}
+  .hx-members {gap:5px}
+  .hx-members span,.hx-compare li {padding:6px;font-size:12px}
+  .hx-compare {gap:5px}
+  .hx-compare>div {padding:7px}
+}

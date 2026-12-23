@@ -4,7 +4,7 @@ date: "2026-12-22"
 description: "认识网易有道的开源桌面 Agent，从产品能力、架构、Cordis Bundle 和渐进式工具披露理解如何基于 DeepSeek Harness 开发实际应用。"
 series: agent
 topic: lobsterai-practice
-lesson: 1
+lesson: 0
 subtitle: "From DeepSeek Harness to a Desktop Agent"
 tags: [LobsterAI, DeepSeek Harness, Cordis, Agent, 工程实践]
 draft: false

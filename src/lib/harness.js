@@ -102,3 +102,92 @@
     render()
   }
 })()
+
+
+// LobsterAI lesson 1: focused, local demonstrations (not real DSH execution).
+(() => {
+  const fmt = n => n.toLocaleString('en-US')
+  function record(label, value) {
+    const row = document.createElement('div')
+    row.className = 'hx-record'
+    const title = document.createElement('b')
+    title.textContent = label
+    const detail = document.createElement('span')
+    detail.textContent = value
+    row.append(title, detail)
+    return row
+  }
+  for (const lab of document.querySelectorAll('.hx-lobster-os')) {
+    const os = lab.querySelector('[data-os]')
+    const output = lab.querySelector('output')
+    function render() {
+      const win = os.value === 'win32'
+      output.replaceChildren(
+        record('process.platform', os.value),
+        record('tool-bash', 'disabled: ' + win + ' · ' + (win ? '禁用' : '启用')),
+        record('tool-pwsh', 'disabled: ' + !win + ' · ' + (win ? '启用' : '禁用'))
+      )
+    }
+    os.addEventListener('change', render)
+    render()
+  }
+  for (const lab of document.querySelectorAll('.hx-lobster-compaction')) {
+    const windowSize = lab.querySelector('[data-window]')
+    const headroom = lab.querySelector('[data-headroom]')
+    const output = lab.querySelector('output')
+    const bar = lab.querySelector('.hx-budget')
+    function render() {
+      const size = Number(windowSize.value)
+      const reserved = Number(headroom.value)
+      const outputTokens = 16384
+      const budget = size - reserved - outputTokens
+      output.replaceChildren(
+        record('输入预算', fmt(size) + ' − ' + fmt(outputTokens) + ' − ' + fmt(reserved) + ' = ' + fmt(budget) + ' tokens'),
+        record('预算状态', budget <= 0 ? '预算无效：输出预留与 Headroom 合计达到或超过上下文容量。' : '预算有效 · 输入预算占窗口 ' + (budget / size * 100).toFixed(1) + '%')
+      )
+      output.classList.toggle('hx-invalid', budget <= 0)
+      const input = Math.max(0, budget)
+      const reservedVisible = Math.max(0, size - input - outputTokens)
+      const pct = value => (Math.min(size, value) / size * 100) + '%'
+      lab.querySelector('[data-input]').style.width = pct(input)
+      lab.querySelector('[data-output]').style.width = pct(outputTokens)
+      lab.querySelector('[data-reserved]').style.width = pct(reservedVisible)
+      bar.setAttribute('aria-label', '输入预算 ' + fmt(budget) + '，输出预留 ' + fmt(outputTokens) + '，Headroom ' + fmt(reserved) + ' tokens')
+    }
+    windowSize.addEventListener('change', render)
+    headroom.addEventListener('change', render)
+    render()
+  }
+  for (const lab of document.querySelectorAll('.hx-lobster-patch')) {
+    const controls = [...lab.querySelectorAll('[data-patch]')]
+    const result = lab.querySelector('[data-result]')
+    const yaml = lab.querySelector('[data-yaml]')
+    function render() {
+      const { disable, replace, tune, extend } = Object.fromEntries(controls.map(el => [el.dataset.patch, el.checked]))
+      const rows = [
+        ['agent'], ['session'], ['tool-fs'],
+        ['schedule' + (disable ? ' · 禁用' : ''), disable ? 'disabled' : ''],
+        [replace ? 'lobster-web-search-bridge · 替换' : 'web-search-deepseek', replace ? 'changed' : ''],
+        ['compaction-basic · ' + (tune ? '8,192 tokens · 配置修改' : '65,536 tokens'), tune ? 'changed' : ''],
+      ]
+      if (extend) rows.push(['lobster-host-tools · 新增', 'added'], ['lobster-approval-guard · 新增', 'added'])
+      result.replaceChildren(...rows.map(([text, state]) => {
+        const el = document.createElement('li')
+        el.textContent = text
+        if (state) el.dataset.state = state
+        return el
+      }))
+      const patches = []
+      if (disable) patches.push('- id: schedule\n  disabled: true')
+      if (replace) patches.push('- id: web-search-deepseek\n  disabled: true\n- id: web-deepseek-api\n  disabled: true')
+      if (tune) patches.push('- id: compaction-basic\n  config:\n    headroomTokens: 8192')
+      const plugins = []
+      if (replace) plugins.push(['lobster-web-search-bridge','web-search-bridge'])
+      if (extend) plugins.push(['lobster-host-tools','host-tools'], ['lobster-approval-guard','approval-guard'])
+      if (plugins.length) patches.push('- insert:\n' + plugins.map(([id, file]) => "    - id: " + id + "\n      name: './plugins/" + file + ".mjs'").join('\n'))
+      yaml.textContent = patches.join('\n\n') || '# 未应用 Patch，保留原始配置。'
+    }
+    controls.forEach(el => el.addEventListener('change', render))
+    render()
+  }
+})()
