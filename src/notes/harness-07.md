@@ -13,7 +13,7 @@ draft: false
 
 前六课构建了 Agent 的业务模块。从这一课开始，我把注意力转向组织这些模块的基础设施。不先做复杂 DI，而先解决一个问题：插件如何安装，并且可以独立卸载？
 
-[下载第 7 课完整 TypeScript 工程（ZIP）](/examples/harness-07.zip)
+[下载第 7 课完整 TypeScript 工程（ZIP）](/examples/harness-07.zip) · [GitHub 完整实战源码](https://github.com/moliq1/MoliDSH/tree/main/lessons/lesson-07)
 
 ## 五个概念的关系
 
@@ -86,6 +86,39 @@ experiments.ts 用小实验观察 Object.create、Proxy 和 receiver；context.t
 原练习里运行 npm run experiments、npm run demo、npm test，记录有 21 项测试通过。尝试把同一插件安装两次、只移除其中一个，再调用根 dispose 检查两个实例和子插件清理。还要验证清理函数重复调用时不会重复产生副作用。
 
 此阶段不含自动 DI、事件总线、配置热更新或强制取消。插件是可信程序代码，Context 不是安全沙箱。
+
+## JavaScript 原型链、Proxy 与 Reflect
+
+普通对象属性查找顺着原型链向上；Object.create(root) 创建以 root 为原型的新对象，子对象不必复制根对象的方法。教学 `Context.extend` 通过 Reflect.ownKeys 加 Object.getOwnPropertyDescriptor 保留 symbol、getter 和不可枚举属性。相比 Object.assign，这不会把 getter 提前求值成普通字段。
+
+`new Proxy(target, { get(target, prop, receiver) {...} })` 拦截属性读取。Reflect.get(target, prop, receiver) 保留真实接收者，所以共享 getter 能看到调用它的子 Context。在这一阶段，Proxy 的动态属性是 pluginName，还没有 LLM 服务查找。
+
+## 插件的三种表示
+
+| 形式 | 安装过程 | 生命周期 |
+| --- | --- | --- |
+| 函数 | (ctx, config) => cleanup | 返回同步或异步清理 |
+| 对象 | { name, apply(ctx, config) } | 用 apply 声明行为 |
+| class | new Plugin(ctx, config) | 可选 Symbol init 钩子 |
+
+`types.ts` 使用函数类型、构造签名和 union 表达这三个入口，registry 归一化安装过程并保留 callback 的身份；这里仅识别普通 ES class，不承诺支持转译后的构造器。类实例可能有 Symbol init 方法，和构造函数不同，它能够异步获取资源。
+
+## Registry、Runtime、Fiber 与模块扩展
+
+同一个 callback 多次安装共享 Runtime，创建新的 Fiber 和子 Context；registry.delete 则卸载当时登记的同身份实例。父插件调用 ctx.plugin 时，新 Fiber 属于父节点，卸载父插件会先等待子树清理。函数定义的身份和实例 UID 是两回事。
+
+`declare module './context.ts'` 是 TypeScript 声明合并机制，可以让插件模块为 Context 类型添加字段；编译器知道字段不代表运行时存在。根 Context 也不是全局单例；创建两个根应拥有相互隔离的注册表和插件树。
+
+原版 Cordis 阅读路径：`packages/cordis/src/context.ts`、`registry.ts`、`reflect.ts`、`fiber.ts`。上游 Context 支持动态服务查找、Fiber Proxy 可等待、依赖快照以及更复杂的生命周期；本课的独立 Mini Cordis 仅建模原型、身份和清理，显式 await fiber.ready。
+
+## 动手实验
+
+1. 运行 experiments.ts，在原型对象加入 getter；用 Reflect.get 的不同 receiver 验证 this 的变化。
+2. 将同一函数插件装两次，再装一个 class 与对象插件；查看 Runtime、Fiber UID 和父子归属。
+3. 插件注册定时器 cleanup，删除父插件后仍保留独立的兄弟插件；验证幂等 dispose。
+4. 用 type-experiments.ts 对比静态类型错误与运行时行为。不要在 setup/cleanup 等待自身或祖先的 dispose，也不要认为 Context 是安全沙箱。
+
+<figure class="hx"><figcaption>安装与卸载插件树</figcaption><div class="hx-map"><div><span>Context<small>属性继承</small></span></div><div><span>Registry<small>插件身份</small></span></div><div><span>Runtime<small>多个 Fiber</small></span></div><div><span>Fiber<small>独立资源与子树</small></span></div></div><section data-scenarios="[[&quot;重复安装&quot;, [&quot;步骤 1｜根 Registry 接收 hello 定义&quot;, &quot;步骤 2｜创建 Runtime 和 Fiber A&quot;, &quot;步骤 3｜再次安装同一 callback，创建 Fiber B&quot;, &quot;步骤 4｜卸载 A，B 仍存在&quot;]], [&quot;父子插件&quot;, [&quot;步骤 1｜父 Fiber P 激活&quot;, &quot;步骤 2｜P.ctx.plugin 创建子 Fiber C&quot;, &quot;步骤 3｜dispose P，先等待 C 清理&quot;, &quot;步骤 4｜再清理 P，独立兄弟插件不受影响&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 模拟执行</b><div class="hx-buttons"><button type="button">重复安装</button><button type="button">父子插件</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
 
 ## 配套工程与源码
 
@@ -268,6 +301,155 @@ console.log('receiver:', derived.label)
 
 </details>
 
+
+### 补充源码：其余核心实现
+
+以下是工程中的实际文件，可展开逐个阅读；自动化测试与配置在 GitHub 仓库及 ZIP 中完整保留。
+
+<details><summary>types.ts · 11 行</summary>
+
+```ts
+import type { Context } from './context.ts'
+export type Cleanup = () => void | Promise<void>
+export type SetupResult = void | Cleanup
+export const init = Symbol('plugin.init')
+export type PluginInstance = { [init]?: () => SetupResult | Promise<SetupResult> }
+export type FunctionPlugin<C> = (ctx: Context, config: C) => SetupResult | Promise<SetupResult>
+// `object` permits ordinary classes that don't implement the optional init hook.
+export type ClassPlugin<C> = new (ctx: Context, config: C) => object
+export type ObjectPlugin<C> = { name?: string; apply: FunctionPlugin<C>; call?: never }
+export type Plugin<C = undefined> = FunctionPlugin<C> | ClassPlugin<C> | ObjectPlugin<C>
+export type State = 'pending' | 'loading' | 'active' | 'failed' | 'disposing' | 'disposed'
+```
+
+</details>
+
+<details><summary>fiber.ts · 87 行</summary>
+
+```ts
+import type { Context } from './context.ts'
+import type { Runtime } from './registry.ts'
+import type { Cleanup, SetupResult, State } from './types.ts'
+export class Fiber {
+  readonly ctx: Context
+  readonly parent: Context | null
+  readonly children = new Set<Fiber>()
+  private cleanups: (() => Promise<void>)[] = []
+  private closing = false
+  private disposal?: Promise<void>
+  private _state: State
+  private _ready: Promise<void> = Promise.resolve()
+  readonly runtime: Runtime | null
+  readonly uid: number
+  constructor(ctx: Context, runtime: Runtime | null, uid: number) {
+    this.runtime = runtime
+    this.uid = uid
+    this.parent = runtime ? ctx : null
+    this.ctx = runtime ? ctx.extend({ fiber: this }) : ctx
+    this._state = runtime ? 'pending' : 'active'
+  }
+  get name() { return this.runtime?.name ?? 'root' }
+  get state() { return this._state }
+  get ready() { return this._ready }
+  assertOpen() {
+    if (this.closing || !['loading', 'active'].includes(this.state)) throw new Error('inactive context')
+  }
+  start(setup: () => Promise<SetupResult>) {
+    if (!this.runtime || this.state !== 'pending') throw new Error('invalid start')
+    this._state = 'loading'
+    this._ready = Promise.resolve().then(async () => {
+      if (this.closing) throw new Error('plugin disposed before loading')
+      try {
+        const cleanup = await setup()
+        if (typeof cleanup === 'function') this.track(cleanup)
+        else if (cleanup !== undefined) throw new TypeError('invalid plugin return value')
+        this._state = 'active'
+      } catch (error) {
+        this.closing = true
+        this._state = 'failed'
+        try { await this.release() }
+        catch (cleanupError) { throw new AggregateError([error, cleanupError], 'setup and cleanup failed') }
+        throw error
+      }
+    })
+    // Failure belongs to this fiber. Explicit await of ready still rejects.
+    void this._ready.catch(() => {})
+  }
+  private track(cleanup: Cleanup): () => Promise<void> {
+    let task: Promise<void> | undefined
+    const off = () => task ??= Promise.resolve().then(cleanup)
+    this.cleanups.push(off)
+    return off
+  }
+  effect(setup: () => Cleanup | void): () => Promise<void> {
+    this.assertOpen()
+    const cleanup = setup()
+    if (cleanup === undefined) return async () => {}
+    if (typeof cleanup !== 'function') throw new TypeError('invalid effect')
+    return this.track(cleanup)
+  }
+  private async release() {
+    const errors: unknown[] = []
+    // Educational policy: children first, then local cleanup in reverse order.
+    for (const child of [...this.children].reverse()) {
+      try { await child.dispose() } catch (e) { errors.push(e) }
+    }
+    for (const cleanup of this.cleanups.splice(0).reverse()) {
+      try { await cleanup() } catch (e) { errors.push(e) }
+    }
+    if (errors.length) throw new AggregateError(errors, 'cleanup failed')
+  }
+  dispose(): Promise<void> {
+    if (this.disposal) return this.disposal
+    this.closing = true
+    this.disposal = Promise.resolve().then(async () => {
+      try { await this.ready } catch { /* setup error already exposed via ready */ }
+      this._state = 'disposing'
+      try { await this.release() }
+      finally {
+        this._state = 'disposed'
+        this.ctx.registry.detach(this)
+      }
+    })
+    return this.disposal
+  }
+}
+```
+
+</details>
+
+<details><summary>index.ts · 4 行</summary>
+
+```ts
+export * from './context.ts'
+export * from './registry.ts'
+export * from './fiber.ts'
+export * from './types.ts'
+```
+
+</details>
+
+<details><summary>type-experiments.ts · 14 行</summary>
+
+```ts
+import { Context } from './index.ts'
+// Compiled only by tsc. Function intentionally not invoked.
+export function checkTypes(app: Context) {
+  const hello = (_ctx: Context, config: { text: string }) => { console.log(config.text) }
+  app.plugin(hello, { text: 'hello' })
+  // @ts-expect-error config.text must be string
+  app.plugin(hello, { text: 123 })
+  // @ts-expect-error required config missing
+  app.plugin(hello)
+  const child = app.extend({ project: 'MoliDSH' })
+  const value: string = child.project
+  const label: string = child.pluginName
+  return { value, label }
+}
+```
+
+</details>
+
 ### 运行说明与实现边界
 
 这是独立教学实现，不是原仓库的替换补丁。Node.js >= 22.18，无运行时第三方依赖。
@@ -344,3 +526,67 @@ root#0 (active)
 ```
 
 </details>
+
+
+## 完整工程运行指南
+
+<details><summary>展开原实战工程 README（已统一项目命名）</summary>
+
+这是独立教学实现，不是原仓库的替换补丁。Node.js >= 22.18，无运行时第三方依赖。
+
+```bash
+npm run experiments  # Object.create / Proxy / receiver
+npm run demo         # 三种插件、同一 Runtime、多实例、插件树
+npm test             # 21 项自动化测试
+npm install          # 仅开发依赖
+npm run check        # strict TypeScript 类型检查，含 @ts-expect-error 反例
+```
+
+Node 22.16 可直接用 `node --experimental-strip-types experiments.ts`、`node --experimental-strip-types demo.ts`、`node --experimental-strip-types --test test.ts`。
+
+**阅读顺序**
+
+1. experiments.ts：原型、共享对象、getter 的 receiver。
+2. types.ts：三种插件、Cleanup、Symbol init。
+3. context.ts：根 Proxy、extend、插件方法委托、模块扩展。
+4. registry.ts：函数身份与 Runtime、每次挂载新 Fiber。
+5. fiber.ts：异步 setup、ready、资源记录、递归卸载与异常隔离。
+6. demo.ts / test.ts：可观察行为。type-experiments.ts：编译期反例。
+
+**使用**
+
+```ts
+import { Context } from './index.ts'
+const app = new Context()
+const fiber = app.plugin({ name: 'hello', apply(ctx) {
+  console.log(ctx.pluginName, ctx.fiber.uid)
+  ctx.effect(() => () => console.log('cleanup'))
+}})
+await fiber.ready
+await fiber.dispose()
+await app.dispose()
+```
+
+`ctx.plugin` 立即返回实例，setup 在 microtask 中启动。`.ready` 是当前实例的初始化 Promise，不等待所有未显式等待的后代。`ctx.effect` 同步注册、支持异步清理；插件的 setup 可异步返回清理函数。父节点先等待子节点清理，然后按本地注册逆序清理。`registry.delete` 卸载调用时登记的所有同身份实例。根 Context dispose 后不能重新使用。
+
+**与上游实现的差异**
+
+- 原版 `Context` root Proxy 查找服务，教学 Proxy 只提供虚拟属性 `pluginName` 用于演示 receiver。
+- 原版通过 `Inject`、服务快照和 epoch 实现依赖到齐自动启动、重启；本课不实现 DI、服务提供、Event Bus、热重启、配置 Schema。
+- 原版返回可 await 的 Fiber Proxy；本课显式使用 `.ready`，返回非 thenable Fiber。
+- 仅识别普通 ES 原生 class（不支持转译/绑定构造器）；class 可选 `[init]()`，对象 apply 不绑定对象 this，和原版调用风格相同。
+- 原版父子挂载以 effect 归属，逆序取出清理函数但异步清理并发；本课 children Set 单独记录且先子后父、各清理串行。原版状态包括 UNLOADING 等，教学状态为小型状态机。
+- 本课假设插件是可信代码；原型和共享对象并非安全沙箱。请勿手动修改内部 Runtime/Fiber/children。不得在 setup/cleanup 中等待自身或祖先的 dispose；未结束的 setup 会阻塞卸载，无强制取消/超时。手动 off 幂等，但仍留在清理列表直到卸载。
+- 无真实模型、无真实 Cordis 对照运行；测试验证教学实现自身的契约。Node 22.16 + TS 5.8.3 实测。
+
+**原版源码**
+
+- packages/cordis/src/context.ts
+- packages/cordis/src/registry.ts
+- packages/cordis/src/reflect.ts
+- packages/cordis/src/fiber.ts
+- docs/02-context.md
+
+</details>
+
+本次重新验证：Node.js v24.24.0，`npm test` 21/21 项通过，`npm run demo` 正常退出。历课测试含回归复用；未访问真实远程模型。

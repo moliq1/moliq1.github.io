@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Script } from 'node:vm';
 import './check-lobster-demos.cjs';
+import './check-harness-demos.cjs';
 const base = process.env.MO_BASE_PATH || '/';
 function checkPaths(page) {
   for (const [, url] of page.matchAll(/(?:\b(?:src|href)="|url\(["']?)(\/(?!\/)[^"')\s]*)/g)) {

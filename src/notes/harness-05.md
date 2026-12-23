@@ -13,7 +13,7 @@ draft: false
 
 如果 Agent 程序关闭再启动，它应该记得之前做过什么。直接覆盖一个 messages.json 很方便，但很难定位中间状态、分支位置以及工具在崩溃前是否已经执行。
 
-[下载第 5 课完整 TypeScript 工程（ZIP）](/examples/harness-05.zip)
+[下载第 5 课完整 TypeScript 工程（ZIP）](/examples/harness-05.zip) · [GitHub 完整实战源码](https://github.com/moliq1/MoliDSH/tree/main/lessons/lesson-05)
 
 ## 事件是事实，投影是视图
 
@@ -80,6 +80,44 @@ node cli.ts show "$CHILD"
 旧课程记录为 20 项测试通过，包括独立 CLI 进程重启。日志损坏时教学实现拒绝打开，不自动丢弃尾部；失败后先备份核查。
 
 实践：运行同一会话的多条 CLI 命令，比较分支前后日志；构造有 tool call 但没有结果的文件，确认恢复过程不会自动重执行副作用工具。
+
+## Session、Message 与 Event Log 的关系
+
+把 Session 理解为一条可恢复的业务事务链，而不是 LLM 的上下文对象。Message 是模型接口的数据表示，Event 是程序执行的领域事实。消息不能表示用户设置检查点、分支来源或外部工具结果是否确定；Event Log 则能够记录这些信息。
+
+在 `types.ts` 中，`SessionEvent` 是 TypeScript discriminated union，用共同的 `type` 字段区分四种事件；用 `switch (event.type)` 分支时编译器自动收窄类型。交叉类型 `Entry = SessionEvent & { seq: number; ts: number }` 为所有事件增加统一信封。Header 单独存储版本、session ID 和 parent 引用。
+
+| 层 | 职责 | 是否持久化 |
+| --- | --- | --- |
+| Header | ID、版本、父分支来源 | JSONL 首行 |
+| Event Log | user、assistant、tool-result、checkpoint | 顺序追加 |
+| Projection | messages、phase、pending、checkpoints | 重放得到 |
+| Model Request | System Prompt、裁剪后的历史、工具描述 | 每轮动态构建 |
+
+## 从读取到提交：逐步实现 SessionStore
+
+1. `storage.ts` 读取 header 与每行 JSON，拒绝不合法数据、错误版本及撕裂的日志尾部。
+2. `projection.ts` 的 `parseEvent` 验证 unknown 数据，`replay` 对序列执行状态转移。assistant 请求的工具必须有合法 ID；结果必须匹配 pending，最后一个结果到齐才能回到 model。
+3. `store.ts` 每次 append 先对候选事件进行验证和 replay，再持久化，成功才更新缓存。写失败隔离该会话，避免内存看起来成功而磁盘已经不一致。
+4. `run` 收集 AsyncIterable 的 text、tool-call，完整助手消息以一个事件提交，而不是每个字符都生成持久化消息。
+5. `cli.ts` 暴露 new、ask、show、checkpoint、fork、list 等入口，跨进程验证恢复。
+
+追加语义不等于使用数据库事务。创建通过临时文件和同文件系统硬链接发布；追加采用 r+ 和显式位置写入，单写者才是正确性前提。fsync 与系统断电的强保证不是一回事。快照是复制而非可变内部引用，调用者不能直接修改持久状态。
+
+## Promise 队列锁与并发会话
+
+两个请求同时修改同一会话，可能出现 user A → user B → assistant A 的非法顺序。Promise 队列可以将后一个操作接到前一个操作结尾；即使前一个失败，也应释放队列，让其他任务继续。锁覆盖整个模型和工具循环，而非只保护文件写入。不同 ID 有不同队列，因此独立会话仍可并行。不要在 run 回调中再次等待同一会话的 store API，否则会等待自己持有的锁。snapshot 也排队，以免拿到中间投影。
+
+## 动手实验：验证日志不是聊天记录
+
+- 分别运行两个会话，观察目录中不同 UUID 的 JSONL，断言每个日志 seq 连续且消息互不相见。
+- 在工具请求已提交、结果未提交的阶段模拟崩溃，打开同一文件并检查 pending。只允许追加已核实的结果或 outcome unknown，不自动执行工具。
+- 尝试从未完成 turn 的 seq 创建分支，验证会被拒绝；完成 checkpoint 后再 fork，对照 parent.id 与 through。
+- 进阶：为长日志设计增量 projection 和 checkpoint snapshot；说明怎样验证快照与原事件前缀一致。不要把教学 checkpoint 当作外部文件或网络动作的回滚点。
+
+源码阅读对照：上游 Harness 的 `packages/session/src/index.ts` 关注事件与消息派生，`packages/agent-loop/src/index.ts` 关注会话如何进入下一轮模型请求；这里实现的是独立、可实验的单写者存储。
+
+<figure class="hx"><figcaption>追加提交与崩溃位置</figcaption><div class="hx-map"><div><span>Event Log<small>append + fsync</small></span></div><div><span>Projection<small>replay / pending</small></span></div><div><span>Run<small>按 phase 恢复</small></span></div></div><section data-scenarios="[[&quot;用户与工具调用已提交&quot;, [&quot;步骤 1｜用户事件写入并 fsync；phase=model&quot;, &quot;步骤 2｜assistant 请求 add；phase=tools&quot;, &quot;步骤 3｜外部执行未知；进程中断&quot;, &quot;步骤 4｜重放 phase=tools，pending 保留，不自动重试&quot;]], [&quot;完整工具结果已提交&quot;, [&quot;步骤 1｜工具结果 event append，fsync&quot;, &quot;步骤 2｜投影更新，pending 清空；phase=model&quot;, &quot;步骤 3｜重新打开文件，直接继续模型阶段&quot;, &quot;步骤 4｜最终 assistant 提交，phase=idle&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 模拟执行</b><div class="hx-buttons"><button type="button">用户与工具调用已提交</button><button type="button">完整工具结果已提交</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
 
 ## 配套工程与源码
 
@@ -304,7 +342,7 @@ const model: Model = async function* (messages) {
   if (last.content.includes('几点')) { yield { type: 'tool-call', call: { id: 'call_1', name: 'get_time', arguments: '{}' } }; return }
   yield { type: 'text', text: `收到：${last.content}` }
 }
-const root = await mkdtemp(join(tmpdir(), 'nami05-'))
+const root = await mkdtemp(join(tmpdir(), 'moli05-'))
 try {
   let store = await SessionStore.open(root)
   const id = await store.create()
@@ -327,6 +365,148 @@ try {
   await store.resolveUnknown(recovery, '操作者未能确认执行结果，不自动重试')
   console.log('恢复:', await store.run(recovery, undefined, model, () => { throw new Error('Should not retry') }))
 } finally { await rm(root, { recursive: true, force: true }) }
+```
+
+</details>
+
+
+### 补充源码：其余核心实现
+
+以下是工程中的实际文件，可展开逐个阅读；自动化测试与配置在 GitHub 仓库及 ZIP 中完整保留。
+
+<details><summary>types.ts · 17 行</summary>
+
+```ts
+export type ToolCall = { id: string; name: string; arguments: string }
+export type Message =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string; toolCalls?: ToolCall[] }
+  | { role: 'tool'; content: string; toolCallId: string }
+export type SessionEvent =
+  | { type: 'user'; text: string }
+  | { type: 'assistant'; text: string; toolCalls?: ToolCall[] }
+  | { type: 'tool-result'; toolCallId: string; name: string; content: string; outcome?: 'unknown' }
+  | { type: 'checkpoint'; label: string }
+export type Entry = SessionEvent & { seq: number; ts: number }
+export type Header = { kind: 'session'; version: 1; id: string; parent?: { id: string; through: number } }
+export type Phase = 'idle' | 'model' | 'tools'
+export type Projection = { messages: Message[]; phase: Phase; pending: ToolCall[]; checkpoints: { seq: number; label: string }[] }
+export type Chunk = { type: 'text'; text: string } | { type: 'tool-call'; call: ToolCall }
+export type Model = (messages: Message[]) => AsyncIterable<Chunk>
+export type Execute = (call: ToolCall) => Promise<string> | string
+```
+
+</details>
+
+<details><summary>storage.ts · 72 行</summary>
+
+```ts
+import { open, readFile, link, unlink, readdir, mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { parseEntry, replay } from './projection.ts'
+import type { Entry, Header } from './types.ts'
+
+const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+function parseHeader(raw: unknown): Header {
+  if (!raw || typeof raw !== 'object') throw new Error('Invalid header')
+  const h = raw as Header
+  if (h.kind !== 'session' || h.version !== 1 || typeof h.id !== 'string' || !validId.test(h.id)) throw new Error('Invalid header')
+  if (h.parent !== undefined && (!h.parent || typeof h.parent.id !== 'string' || !validId.test(h.parent.id) || h.parent.id === h.id || !Number.isSafeInteger(h.parent.through) || h.parent.through < 0)) throw new Error('Invalid parent')
+  return { kind: 'session', version: 1, id: h.id, ...(h.parent ? { parent: { id: h.parent.id, through: h.parent.through } } : {}) }
+}
+const line = (x: unknown) => JSON.stringify(x) + '\n'
+
+export class JsonlStorage {
+  readonly root: string
+  constructor(root: string) { this.root = root }
+  private path(id: string) {
+    if (!validId.test(id)) throw new Error('Invalid session id')
+    return join(this.root, `${id}.jsonl`)
+  }
+  async loadAll(): Promise<{ header: Header; entries: Entry[] }[]> {
+    await mkdir(this.root, { recursive: true, mode: 0o700 })
+    const result: { header: Header; entries: Entry[] }[] = []
+    for (const file of (await readdir(this.root)).filter(f => f.endsWith('.jsonl')).sort()) {
+      const id = file.slice(0, -6)
+      try {
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(await readFile(this.path(id)))
+        if (!text.endsWith('\n')) throw new Error('Torn or unterminated last line')
+        const lines = text.slice(0, -1).split('\n')
+        const header = parseHeader(JSON.parse(lines[0]))
+        if (header.id !== id) throw new Error('File/header ID mismatch')
+        const entries = lines.slice(1).map(s => parseEntry(JSON.parse(s)))
+        if (header.parent && header.parent.through > entries.length) throw new Error('Missing branch prefix')
+        replay(entries)
+        result.push({ header, entries })
+      } catch (error) {
+        throw new Error(`Cannot load ${file}: ${String(error)}`, { cause: error })
+      }
+    }
+    return result
+  }
+  // Publish an initialized file only after writing and syncing it. Same filesystem.
+  async create(header: Header, entries: readonly Entry[]) {
+    const temp = join(this.root, `.${randomUUID()}.tmp`)
+    const file = await open(temp, 'wx', 0o600)
+    try {
+      try {
+        await file.writeFile(line(header) + entries.map(line).join(''), 'utf8')
+        await file.sync()
+      } finally { await file.close() }
+      await link(temp, this.path(header.id)) // fails rather than overwriting
+    } finally { await unlink(temp).catch(() => {}) }
+  }
+  async append(id: string, entry: Entry) {
+    // r+ avoids silently recreating a missing log; the owner is the sole writer.
+    const file = await open(this.path(id), 'r+')
+    try {
+      const size = (await file.stat()).size
+      const bytes = Buffer.from(line(entry), 'utf8')
+      let offset = 0
+      while (offset < bytes.length) {
+        const { bytesWritten } = await file.write(bytes, offset, bytes.length - offset, size + offset)
+        if (!bytesWritten) throw new Error('Short write')
+        offset += bytesWritten
+      }
+      await file.sync()
+    } finally { await file.close() }
+  }
+}
+```
+
+</details>
+
+<details><summary>cli.ts · 27 行</summary>
+
+```ts
+import { SessionStore } from './store.ts'
+import type { Model } from './types.ts'
+const [command, id, ...rest] = process.argv.slice(2)
+const store = await SessionStore.open(process.env.SESSION_DIR ?? './sessions')
+const model: Model = async function* (messages) {
+  const last = messages.at(-1)!
+  if (last.role === 'tool') { yield {type:'text',text:`工具结果：${last.content}`}; return }
+  if (/几点|时间/.test(last.content)) { yield {type:'tool-call',call:{id:crypto.randomUUID(),name:'get_time',arguments:'{}'}}; return }
+  if (last.content.includes('第一句话')) { yield {type:'text',text:`第一句话：${messages.find(m=>m.role==='user')?.content ?? ''}`}; return }
+  yield {type:'text',text:`收到：${last.content}`}
+}
+const execute = (call: {name:string}) => {
+  if (call.name !== 'get_time') return 'Unknown tool'
+  return new Date().toISOString()
+}
+function required(s: string | undefined) { if (!s) throw new Error('Session id required'); return s }
+switch (command) {
+  case 'new': console.log(await store.create()); break
+  case 'list': console.log(store.ids().join('\n')); break
+  case 'show': console.log(JSON.stringify(await store.snapshot(required(id)),null,2)); break
+  case 'ask': console.log(await store.run(required(id),rest.join(' '),model,execute)); break
+  case 'checkpoint': console.log((await store.checkpoint(required(id),rest.join(' '))).seq); break
+  case 'fork': console.log(await store.fork(required(id),rest[0] === undefined ? undefined : Number(rest[0]))); break
+  case 'unknown': console.log(await store.resolveUnknown(required(id),rest.join(' '))); break
+  case 'resume': console.log(await store.run(required(id),undefined,model,execute)); break
+  default: console.log('new | list | show ID | ask ID TEXT | checkpoint ID LABEL | fork ID [SEQ] | unknown ID NOTE | resume ID')
+}
 ```
 
 </details>
@@ -412,3 +592,56 @@ Error: 模拟工具执行中断
 ```
 
 </details>
+
+
+## 完整工程运行指南
+
+<details><summary>展开原实战工程 README（已统一项目命名）</summary>
+
+独立的 TypeScript 教学工程，不依赖第三方运行时包。Node.js >=22.18；22.16 可使用 `node --experimental-strip-types`。先阅读 types.ts → projection.ts → storage.ts → store.ts → demo.ts → test.ts。
+
+```sh
+npm run demo
+npm test
+npm install # 仅用于可选类型检查
+npm run check
+```
+
+**跨进程持久化实验**
+
+每次命令均启动新的 Node 进程。默认 ./sessions，或通过 SESSION_DIR 选择目录。不要同时运行两个 CLI 写入同一目录。
+
+```sh
+ID=$(node cli.ts new)
+node cli.ts ask "$ID" '现在几点？'
+CP=$(node cli.ts checkpoint "$ID" 'baseline')
+node cli.ts ask "$ID" '主线方案'
+CHILD=$(node cli.ts fork "$ID" "$CP")
+node cli.ts ask "$CHILD" '分支方案'
+node cli.ts show "$ID"
+node cli.ts show "$CHILD"
+node cli.ts list
+```
+
+`demo.ts` 在临时目录运行，结束时删除临时目录；CLI 则保留日志。每个会话一个 UUID.jsonl，第一行为版本化 header，其余每行为带 seq/ts 的事件。正常提交：校验 → 写入并 fsync → 更新内存 → 返回。每个会话一把 Promise 队列锁，锁覆盖整个 run，而不是仅覆盖 append。不同会话可以并发。回调不能重新调用同一会话的 store API（否则等待自己持有的锁）。snapshot 也排队，所以不会返回运行中的半途视图。
+
+**恢复策略**
+
+- idle：可以开启新 turn。
+- model：已有 user 或完整 tool-result，`store.run(id, undefined, model, execute)` 从模型阶段恢复，不重复追加 user。
+- tools：有 assistant toolCalls 但缺少结果。不能自动重放外部副作用。先人工查证；确认结果后可 `append` 匹配的 tool-result；无法确认则 `resolveUnknown(id, note)`，逐个处理 pending。再恢复模型阶段。新模型可能提出新的调用，真实工具运行时仍需独立审批/去重；这不是自动阻止模型重复请求的机制。
+- 数据文件损坏（包括无换行的尾部）：拒绝打开，不自动截断。先备份并人工核查。写入失败使当前会话进入不可继续写入的状态；重新打开并核查磁盘。没有模拟真实断电。
+
+**Checkpoint / Branch**
+
+Checkpoint 是已完成 turn 的日志位置标记，不是序列化快照或文件系统快照。fork 只允许 idle 前缀，复制前缀到新文件，记录 parent.id/through；原会话不变。无工具执行重放。快照/投影返回副本。分支不会恢复外部文件系统或第三方服务。
+
+**范围**
+
+单个活动 Store / 单进程写入者 / 可信本地目录。没有跨进程锁、身份认证、加密、磁盘配额、目录 fsync、校验和、数据库事务、自动损坏修复或 exactly-once 工具语义。创建通过临时文件和同文件系统硬链接发布，追加使用 r+ 和显式位置写入；只在单写入者前提下保持追加语义。没有防止外部修改文件。每次提交全量 replay 便于教学，大日志需增量投影/快照。部分模型文本只在流结束后提交，恢复会重新调用模型。没有保存全部执行遥测、原始提示词、模型配置或工具定义；不能保证重现真实模型输出。工具执行错误由调用方区分普通失败与结果不确定；抛出异常保留 pending。真实工具接入第四课 Runtime 后要落实权限/取消/幂等策略。
+
+测试：`npm test`（20 项，含独立 CLI 进程重启测试）。
+
+</details>
+
+本次重新验证：Node.js v24.24.0，`npm test` 20/20 项通过，`npm run demo` 正常退出。历课测试含回归复用；未访问真实远程模型。
