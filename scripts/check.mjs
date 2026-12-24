@@ -105,7 +105,7 @@ assert.deepEqual(lobsterPlan?.map(p => p.title), [
   'Memory、Session、Compaction', 'Scheduler、IM 与 Remote Control',
 ], 'LobsterAI 正式六课计划不可偏离');
 const lobsterLessons = index.filter(n => n.topic === 'lobsterai-practice' && n.lesson > 0).sort((a,b) => a.lesson - b.lesson);
-assert(lobsterLessons.length >= 4 && lobsterLessons.length <= 6, 'LobsterAI 已发布课次有误');
+assert(lobsterLessons.length >= 5 && lobsterLessons.length <= 6, 'LobsterAI 已发布课次有误');
 assert.equal(lobsterLessons[0].href, lobsterLesson);
 assert.equal(lobsterLessons[1].href, lobsterSecond);
 for (let i = 0; i < lobsterPlan.length; i++) {
@@ -168,6 +168,16 @@ assert(lobsterFourthLesson.includes('第 04 课'));
 assert((lobsterFourthLesson.match(/<figure class="hx/g) || []).length >= 29, '第四课缺少架构图或交互演示');
 assert((lobsterFourthLesson.match(/<pre\b/g) || []).length >= 60, '第四课缺少真实源码片段或实战代码');
 for (const marker of ['DshHostAgentSpec', 'buildDshHostAgentSpecs', 'resolveSessionContext', 'assembleWorkspacePersona', 'allowedSkillIds', 'resolveCollaborators', 'executeSpecialistDelegation', 'executeSelfSubagent', 'startActivation', 'list_collaborator_agents', 'send_message', 'delegatedChildAgents', 'subagent-binding', 'pendingSubagentResults', 'subagentCatalog', 'mini-multi-agent.mjs', 'All 15 multi-agent checks passed.', 'Memory、Session、Compaction']) assert(lobsterFourthLesson.includes(marker), '第四课缺少内容 ' + marker);
+
+const lobsterFifth = base + 'notes/lobsterai-07/';
+assert.equal(lobsterLessons[4].href, lobsterFifth);
+assert(lobsterDirectory.indexOf('href="' + lobsterSupplement + '"') > lobsterDirectory.indexOf('href="' + lobsterFifth + '"'));
+const lobsterFifthLesson = page('notes/lobsterai-07/', 'agent');
+assert(lobsterFifthLesson.includes('<h1>Memory、Session、Compaction</h1>'));
+assert(lobsterFifthLesson.includes('第 05 课'));
+assert((lobsterFifthLesson.match(/<figure class="hx/g) || []).length >= 31);
+assert((lobsterFifthLesson.match(/<pre\b/g) || []).length >= 90);
+for (const marker of ['dshRuntimeAdapter', 'dshExternalSessionSync', 'projectMemoryScope', 'lobsterMemoryService', 'standing-rules-anchor', 'resolveCompactionBudgets', 'selectOpenTurnHistory', 'shouldRetryAfterOverflowCompaction', 'isAgentSafeToReap', 'mini-session-memory.mjs', 'All 23 session checks passed.', 'Scheduler、IM 与 Remote Control']) assert(lobsterFifthLesson.includes(marker), '第五课缺少内容 ' + marker);
 
 for (const slug of ['cordis-01', 'cordis-02']) {
   assert(!index.some(n => n.slug === slug), '旧 Cordis 笔记仍然公开索引');
