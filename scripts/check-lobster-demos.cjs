@@ -165,3 +165,46 @@ for(const [file, marker] of [['mini-model-bridge.mjs','All 7 checks passed.'],['
   assert(output.includes(marker), file+' did not finish');
 }
 console.log('Both complete LobsterAI lesson 2 examples executed successfully.');
+
+// Formal lesson 3: drive every Tool Disclosure and Approval Guard scenario and run its full example.
+const thirdHtml=fs.readFileSync('dist/notes/lobsterai-05/index.html','utf8');
+const thirdSections=[...thirdHtml.matchAll(/<section data-scenarios="([^"]+)" data-next="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+assert(thirdSections.length>=8, 'Tool Disclosure or Approval Guard demo missing');
+let thirdPaths=0;
+for(const [,raw,next,markup] of thirdSections){
+  const scenarios=JSON.parse(decodeScenario(raw));
+  assert.equal((markup.match(/<button\b/g)||[]).length,scenarios.length+3);
+  for (const attr of ['data-back','data-forward','data-restart']) assert(markup.includes(attr));
+  const buttons=scenarios.map(()=>new StepElement());
+  const selectors={output:new StepElement(),'.hx-count':new StepElement(),'.hx-track i':new StepElement(),'[data-forward]':new StepElement(),'[data-back]':new StepElement(),'[data-restart]':new StepElement()};
+  const root=new StepElement();root.dataset={scenarios:decodeScenario(raw),next:decodeScenario(next)}
+  root.querySelector=s=>selectors[s]??null;root.querySelectorAll=()=>buttons;
+  const lab=new StepElement();lab.querySelector=s=>s==='section'?root:null;
+  const doc={createElement:()=>new StepElement(),querySelectorAll:s=>s==='figure.hx'?[lab]:[]};
+  vm.runInNewContext(fs.readFileSync('src/lib/harness.js','utf8'),{document:doc});
+  for(let j=0;j<buttons.length;j++){
+    buttons[j].onclick();assert.equal(buttons[j].attrs['aria-pressed'],'true');
+    assert(selectors['[data-back]'].disabled);
+    for(let step=0;step<scenarios[j][1].length;step++){
+      assert.equal(selectors.output.children.length,step+1);
+      const label=scenarios[j][1][step].split('｜')[0];
+      const latest=selectors.output.children.at(-1).children;
+      assert.equal(latest[0].textContent,label);assert(latest[1].textContent.length>0);
+      if(step+1<scenarios[j][1].length)selectors['[data-forward]'].onclick();
+    }
+    assert(selectors['[data-forward]'].disabled);
+    if(scenarios[j][1].length>1){selectors['[data-back]'].onclick();assert.equal(selectors.output.children.length,scenarios[j][1].length-1)}
+    selectors['[data-restart]'].onclick();assert.equal(selectors.output.children.length,1);
+    thirdPaths++;
+  }
+}
+assert(thirdPaths>=20, '第三课的互动路径缺失');
+console.log(thirdPaths+' Tool Disclosure and Approval Guard scenarios passed (mock DOM).');
+
+
+const thirdMd=fs.readFileSync('src/notes/lobsterai-05.md','utf8');
+const governanceCode=thirdMd.slice(thirdMd.indexOf('\x60mini-tool-governance.mjs\x60')).match(/\x60\x60\x60javascript\n([\s\S]*?)\n\x60\x60\x60/)?.[1];
+assert(governanceCode && governanceCode.includes('All 13 governance checks passed.'), 'Missing complete Tool Governance example');
+const governanceOutput=execFileSync(process.execPath,['--input-type=module'],{input:governanceCode,encoding:'utf8',timeout:20000});
+assert(governanceOutput.includes('All 13 governance checks passed.'));
+console.log('All 13 Tool Governance example checks executed successfully.');

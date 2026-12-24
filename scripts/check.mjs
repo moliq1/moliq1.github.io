@@ -105,7 +105,7 @@ assert.deepEqual(lobsterPlan?.map(p => p.title), [
   'Memory、Session、Compaction', 'Scheduler、IM 与 Remote Control',
 ], 'LobsterAI 正式六课计划不可偏离');
 const lobsterLessons = index.filter(n => n.topic === 'lobsterai-practice' && n.lesson > 0).sort((a,b) => a.lesson - b.lesson);
-assert(lobsterLessons.length >= 2 && lobsterLessons.length <= 6, 'LobsterAI 已发布课次有误');
+assert(lobsterLessons.length >= 3 && lobsterLessons.length <= 6, 'LobsterAI 已发布课次有误');
 assert.equal(lobsterLessons[0].href, lobsterLesson);
 assert.equal(lobsterLessons[1].href, lobsterSecond);
 for (let i = 0; i < lobsterPlan.length; i++) {
@@ -146,6 +146,17 @@ assert(lobsterSecondLesson.includes('<h1>Model Bridge 与 Host Tools</h1>'));
 assert(lobsterSecondLesson.includes('第 02 课'));
 assert((lobsterSecondLesson.match(/<figure class="hx/g) || []).length >= 29, '第二课缺少模型和工具图示');
 for (const marker of ['PiAiAdapter','syncProviders','resolveSessionModelWindow','mini-model-bridge.mjs','mini-host-tools.mjs','createBridgeTool','createDshOfficeToolProvider','syncHostTools','tool-execute','AbortController','Tool Disclosure 与 Approval Guard']) assert(lobsterSecondLesson.includes(marker), '第二课缺少内容 ' + marker);
+
+const lobsterThird = base + 'notes/lobsterai-05/';
+assert.equal(lobsterLessons[2].href, lobsterThird);
+assert(lobsterDirectory.indexOf('href="' + lobsterThird + '"') > lobsterDirectory.indexOf('href="' + lobsterSecond + '"'), '第三课目录顺序错误');
+assert(lobsterDirectory.indexOf('href="' + lobsterSupplement + '"') > lobsterDirectory.indexOf('href="' + lobsterThird + '"'), '补充阅读应在正式第三课之后');
+const lobsterThirdLesson = page('notes/lobsterai-05/', 'agent');
+assert(lobsterThirdLesson.includes('<h1>Tool Disclosure 与 Approval Guard</h1>'));
+assert(lobsterThirdLesson.includes('第 03 课'));
+assert((lobsterThirdLesson.match(/<figure class="hx/g) || []).length >= 23, '第三课缺少架构图或交互演示');
+assert((lobsterThirdLesson.match(/<pre\b/g) || []).length >= 40, '第三课缺少真实源码片段或实战代码');
+for (const marker of ['names(agent).restrictable', 'lobster_enable_tools', 'PROGRESSIVE_TOOL_GROUPS', 'reconcileAgent', 'ctx.tools.restrict', 'isPublicMcpToolAllowed', 'tools/pre-execute', 'ctx.tools.guard', 'evaluateDshToolApproval', 'approval/request', 'approval-evaluate', 'pendingInteractions', 'mini-tool-governance.mjs', 'All 13 governance checks passed.', 'Multi-Agent 与 Persona Scope']) assert(lobsterThirdLesson.includes(marker), '第三课缺少内容 ' + marker);
 
 for (const slug of ['cordis-01', 'cordis-02']) {
   assert(!index.some(n => n.slug === slug), '旧 Cordis 笔记仍然公开索引');
