@@ -105,7 +105,7 @@ assert.deepEqual(lobsterPlan?.map(p => p.title), [
   'Memory、Session、Compaction', 'Scheduler、IM 与 Remote Control',
 ], 'LobsterAI 正式六课计划不可偏离');
 const lobsterLessons = index.filter(n => n.topic === 'lobsterai-practice' && n.lesson > 0).sort((a,b) => a.lesson - b.lesson);
-assert(lobsterLessons.length >= 5 && lobsterLessons.length <= 6, 'LobsterAI 已发布课次有误');
+assert(lobsterLessons.length === 6, 'LobsterAI 已发布课次有误');
 assert.equal(lobsterLessons[0].href, lobsterLesson);
 assert.equal(lobsterLessons[1].href, lobsterSecond);
 for (let i = 0; i < lobsterPlan.length; i++) {
@@ -178,6 +178,17 @@ assert(lobsterFifthLesson.includes('第 05 课'));
 assert((lobsterFifthLesson.match(/<figure class="hx/g) || []).length >= 31);
 assert((lobsterFifthLesson.match(/<pre\b/g) || []).length >= 90);
 for (const marker of ['dshRuntimeAdapter', 'dshExternalSessionSync', 'projectMemoryScope', 'lobsterMemoryService', 'standing-rules-anchor', 'resolveCompactionBudgets', 'selectOpenTurnHistory', 'shouldRetryAfterOverflowCompaction', 'isAgentSafeToReap', 'mini-session-memory.mjs', 'All 23 session checks passed.', 'Scheduler、IM 与 Remote Control']) assert(lobsterFifthLesson.includes(marker), '第五课缺少内容 ' + marker);
+
+const lobsterSixth = base + 'notes/lobsterai-08/';
+assert.equal(lobsterLessons[5].href, lobsterSixth);
+assert(lobsterDirectory.indexOf('href="' + lobsterSixth + '"') > lobsterDirectory.indexOf('href="' + lobsterFifth + '"'));
+assert(lobsterDirectory.indexOf('href="' + lobsterSupplement + '"') > lobsterDirectory.indexOf('href="' + lobsterSixth + '"'));
+const lobsterSixthLesson = page('notes/lobsterai-08/', 'agent');
+assert(lobsterSixthLesson.includes('<h1>Scheduler、IM 与 Remote Control</h1>'));
+assert(lobsterSixthLesson.includes('第 06 课'));
+assert((lobsterSixthLesson.match(/<figure class="hx/g) || []).length >= 32);
+assert((lobsterSixthLesson.match(/<pre\b/g) || []).length >= 90);
+for (const marker of ['LobsterScheduler', 'dshScheduledTurn.ts', 'DshImInboundHandler', 'imApprovalRelay.ts', 'RemoteBridge', 'remote-tool-scope.mjs', 'mini-always-on.mjs', 'All 35 assistant checks passed.']) assert(lobsterSixthLesson.includes(marker), '第六课缺少内容 ' + marker);
 
 for (const slug of ['cordis-01', 'cordis-02']) {
   assert(!index.some(n => n.slug === slug), '旧 Cordis 笔记仍然公开索引');

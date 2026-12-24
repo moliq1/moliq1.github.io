@@ -261,3 +261,12 @@ assert(sessionMemoryCode && sessionMemoryCode.includes('All 23 session checks pa
 const sessionMemoryOutput=execFileSync(process.execPath,['--input-type=module'],{input:sessionMemoryCode,encoding:'utf8',timeout:20000});
 assert(sessionMemoryOutput.includes('All 23 session checks passed.'));
 console.log('All 23 session example checks executed successfully.');
+
+checkLessonScenarios('lobsterai-08',15,60);
+
+const sixthMd=fs.readFileSync('src/notes/lobsterai-08.md','utf8');
+const alwaysOnCode=sixthMd.slice(sixthMd.indexOf('\x60mini-always-on.mjs\x60')).match(/\x60\x60\x60javascript\n([\s\S]*?)\n\x60\x60\x60/)?.[1];
+assert(alwaysOnCode && alwaysOnCode.includes('All 35 assistant checks passed.'), 'Missing complete assistant example');
+const alwaysOnOutput=execFileSync(process.execPath,['--input-type=module'],{input:alwaysOnCode,encoding:'utf8',timeout:20000});
+assert(alwaysOnOutput.includes('All 35 assistant checks passed.'));
+console.log('All 35 assistant example checks executed successfully.');
