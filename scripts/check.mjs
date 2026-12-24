@@ -139,7 +139,7 @@ const supplementArticle = page('notes/lobsterai-03/', 'agent');
 assert(supplementArticle.includes('<h1>Electron Host 与 DeepSeek Harness 通信机制</h1>'));
 assert(supplementArticle.includes('补充阅读') && !supplementArticle.includes('rel="prev"') && !supplementArticle.includes('rel="next"'));
 assert((supplementArticle.match(/<figure class="hx/g) || []).length >= 19, '通信机制补充阅读缺少原文图示或演示');
-assert((supplementArticle.match(/<pre\\b/g) || []).length >= 75, '通信机制补充阅读缺少原文代码块');
+assert((supplementArticle.match(/<pre\b/g) || []).length >= 75, '通信机制补充阅读缺少原文代码块');
 for (const marker of ['hx-lobster-approval','hx-lobster-mux','data-allow','data-deny','data-stages','data-frames','data-agent="A"','data-agent="B"','87c83fba5bd7ee2711b323f5580934651270f7dc','MiniTypertClient','AsyncFrameQueue','followDshTurn']) assert(supplementArticle.includes(marker), '补充阅读缺少内容 ' + marker);
 const lobsterSecondLesson = page('notes/lobsterai-04/', 'agent');
 assert(lobsterSecondLesson.includes('<h1>Model Bridge 与 Host Tools</h1>'));
