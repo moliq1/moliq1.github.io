@@ -1316,9 +1316,9 @@ cd lobsterai
 
 本课依据读取的 GitHub 主分支源码（DSH `0.3.0-rc.3`），进行了静态代码分析，没有实际构建或运行 LobsterAI。架构图、交互演示和教学版插件代码均为帮助理解而做的简化，真实代码以所附源码链接为准。
 
-## 下一课：Electron Host 与 DSH 的通信机制
+## 补充阅读：Electron Host 与 DSH 的通信机制
 
-下一课建议重点学习：
+在正式第二课之前，可以先阅读[通信机制补充阅读](/notes/lobsterai-03/)，重点学习：
 
 - `dshHostManager.ts`
 - `dshTypertClient.ts`
@@ -1330,3 +1330,5 @@ cd lobsterai
 **既然 LobsterAI 和 DSH 是两个进程，那么当用户在桌面界面输入一条消息时，它究竟是如何传递给 DSH Agent Loop，又如何将模型流式输出、工具调用、审批请求和执行结果返回给用户界面的？**
 
 这会将之前学过的 SSE、Streaming、Event Bus、Session 和 Tool Runtime 再一次串联起来。
+
+正式第二课为 [Model Bridge 与 Host Tools](/notes/lobsterai-04/)，将通信机制用于真实的模型与原生工具接入。

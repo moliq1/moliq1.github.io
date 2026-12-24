@@ -18,11 +18,11 @@ const headings = getHeadings().filter(h => [2, 3].includes(h.depth));
 const group = series.find(s => s.id === note.series)!;
 const course = courses.find(c => c.id === note.topic);
 const parent = course ?? group;
-const sequence = course?.entries ?? [];
+const sequence = course?.sequence ?? [];
 const pos = sequence.indexOf(note);
-const previous = sequence[pos - 1];
-const next = sequence[pos + 1];
-const lessonLabel = note.lesson === 0 ? '导读' : note.lesson ? '第 ' + number(note.lesson) + ' 课' : '';
+const previous = pos >= 0 ? sequence[pos - 1] : undefined;
+const next = pos >= 0 ? sequence[pos + 1] : undefined;
+const lessonLabel = note.supplement ? '补充阅读' : note.lesson === 0 ? '导读' : note.lesson ? '第 ' + number(note.lesson) + ' 课' : '';
 ---
 <Base section={group.id} title={note.title} description={note.description ?? note.title}>
   <div class="reading-progress" aria-hidden="true"></div>

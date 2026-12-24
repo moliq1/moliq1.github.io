@@ -15,7 +15,7 @@ const standalone = notes.filter(n => n.series === group.id && !n.topic);
     <p class="muted">{group.desc}</p>
     {catalog.map((course, i) => (
       <section class="course">
-        <small>{number(i + 1)} · {course.entries.length} 篇</small>
+        <small>{number(i + 1)} · {course.plannedLessons ? `已发布 ${course.lessons.length} / ${course.plannedLessons.length} 课` : `${course.entries.length} 篇`}</small>
         <h2><a href={course.href}>{course.name}</a></h2>
         <p>{course.desc}</p>
         {course.intro && <a class="course-link" href={course.intro.href}>导读 · {course.intro.title} →</a>}
@@ -31,6 +31,9 @@ const standalone = notes.filter(n => n.series === group.id && !n.topic);
             </div>
           ))}
         </div>
+        {course.supplements.length > 0 && <div class="course-extra">
+          {course.supplements.map(n => <a class="course-link" href={n.href}>补充阅读 · {n.title} →</a>)}
+        </div>}
         <a class="course-link" href={course.href}>查看专题目录 →</a>
       </section>
     ))}

@@ -1,18 +1,20 @@
 ---
-title: "模型接入与 Model Bridge"
+title: "Model Bridge 与 Host Tools"
 date: "2026-12-24"
-description: "深入 LobsterAI 的真实源码，理解 Provider 配置翻译、PiAiAdapter 复用、热注册、会话模型选择、推理等级映射、上下文预算，以及本地 Ollama 模型接入。"
+description: "深入真实源码，理解 Provider 配置翻译、PiAiAdapter、模型热注册、推理等级、上下文窗口、本地 Ollama，以及 Host Tools 描述同步、Cordis 注册、原生工具反向执行与取消。"
 series: agent
 topic: lobsterai-practice
-lesson: 3
-subtitle: "Model Integration, Provider Hot Sync & Context Budget"
+lesson: 2
+subtitle: "Model Integration, Host Tools & Native Capability Bridge"
 tags: [LobsterAI, DeepSeek Harness, Cordis, LLM, Model Bridge, Ollama, 工程实践]
 draft: false
 ---
 
-前两课，我们站在产品开发者的角度，理解了 LobsterAI 如何通过 Cordis Bundle 嵌入、裁剪和扩展 DeepSeek Harness（以下简称 DSH），以及 Electron Host 如何与独立的 DSH 进程通信。
+第一课与[通信机制补充阅读](/notes/lobsterai-03/)中，我们站在产品开发者的角度，理解了 LobsterAI 如何通过 Cordis Bundle 嵌入、裁剪和扩展 DeepSeek Harness（以下简称 DSH），以及 Electron Host 如何与独立的 DSH 进程通信。
 
-这一课，我们深入一个非常核心的问题：
+正式第二课按照原计划分为两部分：**Model Bridge（模型接入）与 Host Tools（宿主工具接入）**。前半部分保留完整的模型接入讲解，后半部分从真实源码补完宿主能力的注册、执行与生命周期。
+
+先从模型层深入一个非常核心的问题：
 
 **DSH 本身已经具备模型调用、流式输出、工具调用等能力，为什么 LobsterAI 还要实现一个 Model Bridge？当用户在设置界面添加了一个模型，在聊天窗口切换了模型，DSH 又是怎么知道的？**
 
@@ -24,6 +26,8 @@ draft: false
 - 如何在不重启整个 Harness 的情况下添加、修改、删除模型提供商。
 - 如何处理模型别名、推理等级、会话级上下文窗口及模型兼容性。
 - 如何通过本机或 SSH 隧道接入 Ubuntu GPU 服务器上的 Ollama。
+- HostToolProvider 如何把产品工具描述同步到 DSH，转换为 Cordis Tool，并通过反向 Bridge 执行。
+- 跨进程工具的热移除、工具路由、结果返回和取消如何工作。
 
 本课基于 LobsterAI 源码快照 [`87c83fba5bd7`](https://github.com/netease-youdao/lobsterai/tree/87c83fba5bd7ee2711b323f5580934651270f7dc)，下面的真实源码片段均链接到这一固定版本；架构图和交互演示是帮助理解的简化，并不直接执行 LobsterAI 或向模型发起请求。
 
@@ -341,7 +345,7 @@ Provider 级别如果走鉴权代理，翻译器还避免把代理的 Key 发送
 
 <figure class="hx"><figcaption>模型配置热同步时序（控制面）</figcaption><div class="hx-map"><div><span>用户保存 Provider 配置</span></div><div><span>Main · buildDshProvidersPayload</span></div><div><span>Host Manager · callOps(SyncProviders)</span></div><div><span>DSH ops-rpc · state.syncProviders(payload)</span></div><div><span class="hx-custom">Model Bridge · 构建新 Profiles / Keys，检查路由归属</span></div><div><span>ctx.llm.registerAdapter / registration.replace</span></div><div><span>返回 registeredRoutes / skippedConflicts / modelCount</span></div></div></figure>
 
-这里也是第二课 Host RPC 的实际应用：本来属于 Main Process 的模型配置，通过 RPC 投影到 DSH 的内存服务中。
+这里也是通信机制补充阅读中 Host RPC 的实际应用：本来属于 Main Process 的模型配置，通过 RPC 投影到 DSH 的内存服务中。
 
 ### 4.2 Model Bridge 并不重新实现 LLM Adapter
 
@@ -1251,13 +1255,13 @@ rg -n 'resolveSessionModelWindow|evaluatePreflightContextBudget' dsh-bundles
 
 ---
 
-## 十三、本课总结：为何 Model Bridge 是一个值得借鉴的设计？
+## 十三、模型接入部分总结：为何 Model Bridge 是一个值得借鉴的设计？
 
 把这节课浓缩成下面几条：
 
 <figure class="hx"><figcaption>Model Bridge 的五层工程设计</figcaption><div class="hx-map"><div><span>配置翻译<small>产品的 Provider 配置 → Harness 所需规范化数据</small></span></div><div><span>内存热注册<small>动态 Provider Profiles / Keys / Aliases 与 route 所有权</small></span></div><div><span>协议复用<small>DSH PiAiAdapter + pi-ai 的工厂和 Catalog</small></span></div><div><span>会话及请求隔离<small>选择模型、推理等级、窗口、异步归属</small></span></div><div><span>运行时保护<small>兼容性、预算预检、流式结果处理、资源注销</small></span></div></div></figure>
 
-第一课里，我们借助 Cordis Bundle 定制 Runtime；第二课里，我们将 Electron Host 与 Harness 的通信路径串起来；第三课里，我们看到了这两种机制在模型接入这一真实业务中的结合。
+第一课里，我们借助 Cordis Bundle 定制 Runtime；补充阅读中，我们将 Electron Host 与 Harness 的通信路径串起来；第二课的前半部分，我们看到了这两种机制在模型接入这一真实业务中的结合。
 
 **LobsterAI 没有为每个模型再写一遍 Agent，也没有简单地把一个 OpenAI 客户端接到聊天框上，而是把产品层的模型配置与 Harness 的统一 LLM 服务解耦。**
 
@@ -1265,14 +1269,1045 @@ rg -n 'resolveSessionModelWindow|evaluatePreflightContextBudget' dsh-bundles
 
 本课通过固定版本的 LobsterAI GitHub 源码进行静态分析。文中的模型名、预算值、交互场景及 Mini Model Bridge 为教学设计；没有实际使用账号凭据调用云 API，也没有实际测试 RTX 4090 的模型速度或显存容量。请以本地部署和真实模型能力为准。
 
-## 下一课：Host Tools 与 MCP 接入
+## 从模型层转向 Host Tools
 
-建议将下一课安排为 LobsterAI 的工具体系，重点研究它如何把 Electron Host 的能力与 MCP Servers 动态接入 DSH Tool Runtime。
+第二课的下半部分继续学习 LobsterAI 的工具体系，重点研究如何把 Electron Host 的原生能力接入 DSH Tool Runtime，并区分原生 Host Tools 与外部 MCP 的接入路径。
 
 主要解决的三个问题：
 
 - LobsterAI 如何在不修改 DSH 原生 Tool Runtime 的情况下注册产品工具？
 - Electron 端工具执行、权限审批、能力披露和 DSH 端工具调用如何关联？
-- MCP 工具组如何通过配置同步、动态注册与注销集成到 Agent？
+- 原生 Host Tools 与外部 MCP 工具组的接入路径有哪些区别？
 
 这样，我们将从本课模型层（LLM）继续进入 Agent 的行动层（Tools）。
+
+---
+
+## 下半部分：Host Tools——将产品能力接入 DSH
+
+前半部分我们学习了 Model Bridge 如何接管模型配置和调用路线。现在把视角从 Agent 的“大脑”转向它的“手”。
+
+假设用户在 LobsterAI 中说：“打开我已有的 Excel 文档，读取数据并生成分析表格。”
+
+一个大模型可以决定调用哪个工具、输出参数，但它并不能自己读取桌面应用的编辑器状态。DSH 的标准工具也不一定知道 LobsterAI 的 Office 编辑器、内置浏览器或媒体生成服务。
+
+**问题是：如何让独立运行的 DSH Agent 使用 Electron 主进程已经具备的原生能力，又不需要修改 DSH 的 Tool Runtime？**
+
+这一部分继续使用相同的源码快照 `87c83fba5bd7`，重点走通四个步骤：
+
+1. Electron Main 将原生能力表达为统一的工具描述（Descriptor）。
+2. Host Manager 将描述同步给 DSH，后者使用 Cordis 注册真实 Tool。
+3. DSH 调用 Tool 时，通过反向 HTTP Bridge 把请求交回 Electron Main。
+4. Electron Main 路由到具体 Provider，返回结果，或将错误和取消传回 Harness。
+
+至于哪些工具应该让模型看到，以及哪些操作必须经过权限审批，留到原计划第三课系统学习；本课先解决能力接入。
+
+---
+
+## 十四、从模型桥接到工具桥接
+
+<figure class="hx"><figcaption>Model Bridge 与 Host Tools 的镜像结构</figcaption><div class="hx-map"><div><span>Electron Main<small>产品配置、业务服务、原生能力</small></span></div><div><span class="hx-custom">模型配置翻译器<small>Provider / Model / API Format</small></span><span class="hx-custom">HostToolProvider<small>Descriptor / execute</small></span></div><div><span>syncProviders RPC<small>Main → DSH</small></span><span>syncHostTools RPC<small>Main → DSH</small></span></div><div><span>Cordis ctx.llm<small>注册 PiAiAdapter</small></span><span>Cordis ctx.tools<small>注册 defineTool</small></span></div><div><span>DSH Agent Loop<small>决定何时调用模型，何时执行工具</small></span></div><div><span>模型路径<small>PiAiAdapter → 模型 API</small></span><span>工具路径<small>Host Tool → 反向 HTTP Bridge → Electron Main</small></span></div></div></figure>
+
+这里有一个容易被忽视的区别：
+
+| 比较 | Model Bridge | Host Tools |
+| --- | --- | --- |
+| 主要接入数据 | Provider、Model、API Key、能力信息 | 工具名、描述、输入 Schema、执行元数据 |
+| Harness 服务 | ctx.llm | ctx.tools |
+| 注册对象 | Adapter 与其 Provider 路由 | defineTool 生成的工具定义 |
+| 配置方向 | Electron → DSH | Electron → DSH |
+| 执行方向 | DSH 经 pi-ai 向模型服务发送请求 | DSH 回调 Electron Main 的宿主服务 |
+| 热更新 | 更新 Provider 快照与路由 | 注销旧动态工具，再注册新列表 |
+| 执行接口 | 模型异步流 | 工具 execute + 结果渲染 |
+| 结果使用 | Agent Loop 接收生成事件 | Tool Runtime 将工具结果反馈给模型 |
+
+这两类能力都利用 Cordis 暴露出的服务接口，而不是在 Agent Loop 里增加针对每个产品的 if-else。
+
+### 14.1 三类工具的区别
+
+<figure class="hx"><figcaption>三类工具：谁拥有执行实现？</figcaption><div class="hx-map"><div><span>DSH Agent Loop / ctx.tools</span></div><div><span>DSH 原生工具<small>例如文件、Shell 等由 DSH 插件提供</small></span><span class="hx-custom">LobsterAI Host Tools<small>DSH 侧包装定义；Main 侧拥有实现</small></span><span>外部 MCP 工具<small>通过 MCP Client / Server 提供</small></span></div><div><span>DSH 插件执行</span><span>本机 HTTP 回调 → Electron 原生服务</span><span>MCP 协议 → 外部服务</span></div></div></figure>
+
+这张图是逻辑上的分类，而不是三种工具永远彼此隔离。某些产品工具会保留过去 MCP 的命名格式（例如 Office 工具），但在这一版本中实际走 Native Host Bridge。**判断工具的执行路径要看注册代码，而不是只看名称。**
+
+外部 MCP Server 的连接与同步是另一条路径。本课用它作为对照，不把 MCP Client 实现、渐进披露策略或审批状态机提前混入 Host Tools 的注册流程。
+
+### 14.2 Cordis Bundle 插入 Host Tools 插件
+
+第一课看过 `cordis.patch.yml` 如何禁用、修改和插入插件。现在我们找到具体例子：
+
+```yaml
+    - id: lobster-host-tools
+      name: './plugins/host-tools.mjs'
+
+    - id: lobster-tool-disclosure
+      name: './plugins/tool-disclosure.mjs'
+```
+
+[cordis.patch.yml · L260–270](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/cordis.patch.yml#L260-L270)。在 `host-tools.mjs` 的入口中：
+
+```javascript
+export const name = 'lobster-host-tools';
+export const inject = ['tools'];
+```
+
+依赖注入的 `tools` 正是 DSH 自己的 Tool Runtime 服务。LobsterAI 只需要实现合适的工具定义，再交给 `ctx.tools.register`。它并没有另起一个 Agent 工具运行时。
+
+---
+
+## 十五、第一步：Electron Main 如何描述宿主工具？
+
+### 15.1 Descriptor 与真正的执行函数必须分开
+
+打开 [dshHostManager.ts · DshHostToolDescriptor](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostManager.ts#L153-L160)。
+
+```typescript
+export interface DshHostToolDescriptor {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  timeoutMs?: number;
+  deferLoading?: boolean;
+  isConcurrencySafe?: boolean;
+}
+```
+
+这里没有 execute 函数，因为它需要经过 RPC 序列化传给另一个进程。工具的名称、描述、JSON Schema、超时、延迟加载和并发安全元数据都可以用 JSON 表示；真正的 JS 函数、Electron 对象和 Office Editor 实例不能这样传递。
+
+而 Main 进程内部的 Provider 契约是：
+
+```typescript
+export interface HostToolProvider {
+  listDescriptors(): DshHostToolDescriptor[];
+  execute(
+    toolName: string,
+    args: Record<string, unknown>,
+    context: { remoteRequestId?: string; sessionId?: string; agentId: string; coworkSessionId?: string; callId?: string; signal?: AbortSignal },
+  ): Promise<unknown>;
+}
+```
+
+[dshHostBridgeWiring.ts · HostToolProvider](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostBridgeWiring.ts#L91-L98)。
+
+这个接口的两个职责非常清楚：
+
+- `listDescriptors()`：告诉 DSH 当前产品有哪些可注册的工具。
+- `execute(toolName, args, context)`：真正执行指定工具，并接收所属 Session / Agent、callId、取消信号等上下文。
+
+一个工具 Provider 可以提供多个工具，一个工具名由 Main 侧路由表对应到所属 Provider。
+
+### 15.2 举例：Office 工具为什么不是三个新的 MCP 进程？
+
+来看真实源码 [dshOfficeToolProvider.ts · createDshOfficeToolProvider](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshOfficeToolProvider.ts#L13-L58)。
+
+它接收一个抽象的 `OfficeToolExecutionPort`，其中包括编辑器规格列表和实际 `callTool` 能力。
+
+```typescript
+export interface OfficeToolExecutionPort {
+  readonly editors: readonly OfficeEditorSpec[];
+  callTool(id: OfficeEditorId, tool: string, args: Record<string, unknown>): Promise<OfficeAgentToolResult>;
+}
+```
+
+再遍历编辑器的工具定义，构造 Descriptor 和路由表：
+
+```typescript
+export function createDshOfficeToolProvider(office: OfficeToolExecutionPort): HostToolProvider {
+  const routes = new Map<string, { editorId: OfficeEditorId; toolName: string }>();
+
+  const buildDescriptors = (): DshHostToolDescriptor[] => {
+    routes.clear();
+    const descriptors: DshHostToolDescriptor[] = [];
+    for (const spec of office.editors) {
+      const serverName = spec.agent.serverName;
+      const timeoutMs = spec.agent.timeoutMs + OFFICE_HOST_TOOL_TIMEOUT_BUFFER_MS;
+      for (const tool of spec.agent.tools) {
+        const fullName = `mcp__${serverName}__${tool.name}`;
+        routes.set(fullName, { editorId: spec.id, toolName: tool.name });
+        descriptors.push({
+          name: fullName,
+          description: tool.description,
+          inputSchema: tool.inputSchema as Record<string, unknown>,
+          timeoutMs,
+        });
+      }
+    }
+    return descriptors;
+  };
+```
+
+你会发现工具名仍按 `mcp__<serverName>__<toolName>` 的格式生成，例如上游测试中的 `mcp__lobster-word__word_edit`。这么做可以保持与既有 Prompt、工具组和其他产品逻辑兼容。
+
+但真正执行时，它只是根据 toolName 找到目标 Editor：
+
+```typescript
+  return {
+    listDescriptors: () => buildDescriptors(),
+    async execute(toolName, args) {
+      const target = routes.get(toolName);
+      if (!target) {
+        throw new Error(`Unknown LobsterAI Office tool: ${toolName}`);
+      }
+      return office.callTool(target.editorId, target.toolName, args);
+    },
+  };
+```
+
+直接调用 `office.callTool`，并不是因为名字以 `mcp__` 开头就启动一个 stdio MCP Server。上游代码明确说明，采用这一原生 Bridge 后，不必为了 Word、Excel、PPT 工具在启动时各创建一个独立的 stdio MCP 进程。
+
+<figure class="hx"><figcaption>Office Provider 的路由适配</figcaption><div class="hx-map"><div><span>Electron Office Editor Specs<small>各 Editor 的 agent.tools、Schema、timeout</small></span></div><div><span class="hx-custom">createDshOfficeToolProvider<small>遍历工具，生成统一 Descriptor</small></span></div><div><span>工具名：mcp__lobster-word__word_edit</span><span>其他 Word / Excel / PPT 工具</span></div><div><span>routes Map<small>完整工具名 → editorId + 原始工具名</small></span></div><div><span class="hx-custom">execute(toolName, args)<small>查询 route</small></span></div><div><span>office.callTool(editorId, toolName, args)<small>实际的宿主产品实现</small></span></div></div></figure>
+
+还有一个工程细节：Descriptor 的 timeoutMs 由编辑器工具超时再加 5 秒缓冲。这是 Bridge / Tool Runtime 侧的超时配置，不能简单理解为具体操作一定会在这个时间内完成。
+
+### 15.3 为什么要用统一的工具 Provider？
+
+假设我现在想给自己的 Agent 添加“查询公司财务数据”的业务工具。与其新建一套 Agent，不如在宿主中实现一个 Provider。
+
+下面是教学示意，模拟一个只返回演示数据的只读工具，不进行外部行情访问：
+
+```typescript
+const researchProvider = {
+  listDescriptors() {
+    return [{
+      name: 'research_company_summary',
+      description: '获取公司研究摘要',
+      inputSchema: {
+        type: 'object',
+        properties: { ticker: { type: 'string' } },
+        required: ['ticker']
+      },
+      isConcurrencySafe: true
+    }];
+  },
+
+  async execute(toolName, args, context) {
+    if (toolName !== 'research_company_summary') {
+      throw new Error('Unknown tool');
+    }
+    if (typeof args.ticker !== 'string') {
+      throw new Error('Expected ticker');
+    }
+    context.signal?.throwIfAborted();
+    return { ticker: args.ticker, text: 'Mock research summary' };
+  }
+};
+```
+
+这样，Harness 不必理解自己的投研数据库结构；它只知道存在一个工具，什么时候可以选择它、需要哪些参数、如何使用结果。
+
+真正业务代码仍需要独立做好合法性、授权、工作空间边界、错误处理和资源取消。
+
+---
+
+## 十六、第二步：宿主工具如何热同步到 DSH？
+
+### 16.1 Main 侧的工具收集与归属表
+
+在 [dshHostBridgeWiring.ts · collectDescriptors](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostBridgeWiring.ts#L717-L758) 中，LobsterAI 统一遍历产品的 Providers。
+
+```typescript
+  const providerByToolName = new Map<string, HostToolProvider>();
+  const collectDescriptors = (): DshHostToolDescriptor[] => {
+    providerByToolName.clear();
+    const descriptors: DshHostToolDescriptor[] = [];
+    for (const provider of providers) {
+      for (const desc of provider.listDescriptors()) {
+        if (!desc.name || providerByToolName.has(desc.name)) continue;
+        providerByToolName.set(desc.name, provider);
+        descriptors.push(desc);
+      }
+    }
+    return descriptors;
+  };
+```
+
+`providerByToolName` 很重要：它不只是工具清单，也是真正执行时的归属路由表。若两家 Provider 都声明同一个工具名，这里的策略是第一家占有该名字，后续重复项被跳过。
+
+然后 wiring 暴露同步方法：
+
+```typescript
+syncDynamicHostTools: () =>
+  hostManager.syncHostTools(collectDescriptors())
+```
+
+真实实现见 [dshHostBridgeWiring.ts · L748–758](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostBridgeWiring.ts#L748-L758)。在 Runtime 初始化或产品配置同步时，Bootstrap 可以调用此方法（[dshBootstrap.ts · L1973–1975](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshBootstrap.ts#L1973-L1975)）。
+
+### 16.2 控制面：Main 向 DSH 发送工具描述
+
+```typescript
+  async syncHostTools(tools: DshHostToolDescriptor[]): Promise<Record<string, unknown>> {
+    this.lastHostTools = tools;
+    if (!this.isReady()) return { deferred: true };
+    return this.getClient().callOps(DshOpsAction.SyncHostTools, { tools });
+  }
+```
+
+[dshHostManager.ts · L1154–1158](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostManager.ts#L1154-L1158)。
+
+Host Manager 将最近一次工具列表缓存为 lastHostTools。如果 DSH 尚未 Ready，这次发送会被延后；重连恢复阶段可把已保存的工具列表再次同步（[dshHostManager.ts · L1499–1501](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostManager.ts#L1499-L1501)）。
+
+DSH 收到 `syncHostTools` action 后：
+
+```javascript
+          case 'syncHostTools': {
+            if (!state.syncHostTools) {
+              return jsonResponse({ ok: false, error: 'lobster-host-tools is not active' }, 503);
+            }
+            const result = await state.syncHostTools(payload);
+            return jsonResponse({ ok: true, result });
+          }
+```
+
+[ops-rpc.mjs · L830–836](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/ops-rpc.mjs#L830-L836)。
+
+这里复用了补充阅读中讲过的 Host RPC。与模型同步一样，Host 负责发送业务配置、Cordis 插件负责将业务配置映射到 Harness 服务。
+
+<figure class="hx"><figcaption>Host Tools 配置同步时序（Main → DSH）</figcaption><div class="hx-map"><div><span>应用初始化或产品配置发生变化</span></div><div><span>wireDshHostBridge<small>collectDescriptors() → 更新 toolName 所属 Provider Map</small></span></div><div><span class="hx-custom">DshHostManager<small>保存 lastHostTools；Ready 后 callOps(SyncHostTools, { tools })</small></span></div><div><span>DSH · ops-rpc<small>调用 state.syncHostTools(payload)</small></span></div><div><span class="hx-custom">host-tools.mjs<small>旧动态工具注销、新 descriptors 转成 defineTool 并注册</small></span></div><div><span>返回注册结果<small>builtinTools / dynamicTools / skipped</small></span></div></div></figure>
+
+### 16.3 DSH 侧为什么有两套 Disposer？
+
+在 `host-tools.mjs` 中，启动时立即把内置宿主工具注册进去。
+
+```javascript
+export function apply(ctx) {
+  const state = getHostState(ctx);
+  /** @type {Map<string, () => void>} */
+  const builtinDisposers = new Map();
+  /** @type {Map<string, () => void>} */
+  const dynamicDisposers = new Map();
+
+  // Register built-in memory & scheduler host tools immediately.
+  for (const spec of BUILTIN_HOST_TOOL_SPECS) {
+    const disposer = ctx.tools.register(createBridgeTool(ctx, state, spec));
+    builtinDisposers.set(spec.name, disposer);
+  }
+```
+
+其中包括记忆工具（search/get/save）和 Scheduler 工具。记忆与调度的产品生命周期会分别在第五、六课展开。本课只关心它们如何进入 Tool Registry。
+
+动态工具则由 Main 发送的列表控制：
+
+```javascript
+  state.syncHostTools = async (payload) => {
+    const body = payload && typeof payload === 'object' ? payload : {};
+    const specs = Array.isArray(body.tools) ? body.tools : [];
+
+    // Unregister previous dynamic host tools cleanly.
+    for (const dispose of dynamicDisposers.values()) {
+      try {
+        dispose();
+      } catch {
+        // ignore disposal errors during hot swap
+      }
+    }
+    dynamicDisposers.clear();
+
+    const registered = [];
+    const skipped = [];
+    for (const spec of specs) {
+      if (!spec || typeof spec !== 'object' || typeof spec.name !== 'string') continue;
+      const toolName = spec.name.trim();
+      if (!toolName || builtinDisposers.has(toolName) || dynamicDisposers.has(toolName)) {
+        skipped.push(toolName);
+        continue;
+      }
+      try {
+        const dispose = ctx.tools.register(createBridgeTool(ctx, state, spec));
+        dynamicDisposers.set(toolName, dispose);
+        registered.push(toolName);
+      } catch (error) {
+        ctx.logger.warn(
+          `[LobsterAI:HostTools] skipped tool "${toolName}": ${error instanceof Error ? error.message : String(error)}`,
+        );
+        skipped.push(toolName);
+      }
+    }
+
+    return {
+      builtinTools: [...builtinDisposers.keys()],
+      dynamicTools: registered,
+      skipped,
+    };
+  };
+```
+
+[host-tools.mjs · L285–338](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/host-tools.mjs#L285-L338)。
+
+这段代码值得与前半部分的 Model Bridge 热更新比较：
+
+- Model Bridge 先构造新 Profile 快照，再替换已注册的 Adapter route。
+- Host Tools 是**先注销上一批动态工具，再逐个创建和注册新工具**。
+- 内置工具由 builtinDisposers 管理，不会被这次动态清理删除。
+- 同名、不可注册或非法的项会被跳过，返回 skipped；一个新工具注册失败，不会自动回滚到整个旧动态列表。
+- 传入空工具列表会移除此前的动态工具，仍保留内置工具。
+
+这是完整工具清单同步，不是“只新增这一个工具”。它也不同于保证没有中间状态的事务式替换。
+
+最终插件销毁时，Cordis effect 会执行两类 disposer、清除同步函数并标记 hostTools 未就绪（[host-tools.mjs · L340–357](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/host-tools.mjs#L340-L357)）。资源归属仍由插件自身负责。
+
+<figure class="hx"><figcaption>动态工具注册、冲突与禁用</figcaption><section data-scenarios="[[&quot;首次注册&quot;,[&quot;启动｜内置 lobster_memory_search/get/save 和 lobster_schedule 先注册。&quot;,&quot;Main｜Office Provider 返回一组 descriptors。&quot;,&quot;DSH｜syncHostTools 将这些描述转为 defineTool 并注册。&quot;,&quot;结果｜动态工具进入 ctx.tools Registry；是否向模型披露仍由后续策略决定。&quot;]],[&quot;配置改变&quot;,[&quot;旧状态｜动态工具包含教学示例 office_read 和 browser_view。&quot;,&quot;Main｜用户禁用浏览器能力；完整快照只剩 office_read。&quot;,&quot;DSH｜注销之前的动态工具，再注册 office_read。&quot;,&quot;结果｜browser_view 不再通过本插件注册；内置工具仍在。&quot;]],[&quot;同名或注册失败&quot;,[&quot;收到列表｜包含与内置工具同名的条目，以及一个无效工具定义。&quot;,&quot;冲突｜内置同名条目被跳过；其余逐项尝试注册。&quot;,&quot;失败｜注册异常被记录并加入 skipped，不能把失败项视为可用。&quot;,&quot;结果｜返回 builtinTools、dynamicTools、skipped；同步不是全量回滚事务。&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 动态工具注册、冲突与禁用</b><div class="hx-buttons"><button type="button">首次注册</button><button type="button">配置改变</button><button type="button">同名或注册失败</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
+
+---
+
+## 十七、第三步：JSON Schema 如何转换成 DSH Tool 定义？
+
+之前在 DeepSeek Harness 的 Tool Runtime 课里学习过 JSON Schema：它为 LLM 描述调用工具时参数的结构。
+
+Host Tool Descriptor 的 `inputSchema` 是一般 JSON Schema；DSH 的 `defineTool` 则接受自己的 Value Schema / Parameter Map。二者不是直接复制就能等价使用。
+
+真实的 `toDshValueSchema` 对对象类型做了这样的处理：
+
+```javascript
+  if (t === 'object') {
+    const requiredSet = new Set(Array.isArray(raw.required) ? raw.required : []);
+    const properties = {};
+    if (raw.properties && typeof raw.properties === 'object') {
+      for (const [k, v] of Object.entries(raw.properties)) {
+        const compiled = toDshValueSchema(v);
+        if (requiredSet.has(k)) compiled.required = true;
+        properties[k] = compiled;
+      }
+    }
+    return {
+      type: 'object',
+      ...desc,
+      additionalProperties: typeof raw.additionalProperties === 'boolean' ? raw.additionalProperties : true,
+      ...(Object.keys(properties).length > 0 ? { properties } : {}),
+    };
+  }
+  return { type: 'json', ...desc };
+}
+```
+
+```javascript
+function toDshParameterMap(jsonSchema) {
+  if (!jsonSchema || typeof jsonSchema !== 'object' || !jsonSchema.properties) {
+    return {};
+  }
+  const requiredSet = new Set(Array.isArray(jsonSchema.required) ? jsonSchema.required : []);
+  const map = {};
+  for (const [key, propSchema] of Object.entries(jsonSchema.properties)) {
+    const compiled = toDshValueSchema(propSchema);
+    if (requiredSet.has(key)) compiled.required = true;
+    map[key] = compiled;
+  }
+  return map;
+}
+```
+
+[host-tools.mjs · L41–101](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/host-tools.mjs#L41-L101)。
+
+对于教学示例：
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "sheet": { "type": "string" },
+    "range": { "type": "string" }
+  },
+  "required": ["sheet"]
+}
+```
+
+根参数转换为类似这样的 Parameter Map：
+
+```javascript
+{
+  sheet: { type: 'string', required: true },
+  range: { type: 'string' }
+}
+```
+
+对于嵌套对象，会递归转换属性，并显式设置 additionalProperties（上游未提供布尔值时默认为 true）。源码还处理数组、基本类型、部分 enum/const 和 oneOf 等；无法识别的结构会落为 JSON 类型。
+
+因此不要把它理解为任意 JSON Schema 约束都无损翻译。诸如复杂校验规则是否有对应 DSL 支持，要看实际转换代码。宿主执行函数仍然需要自己的业务校验。
+
+### 17.1 createBridgeTool：从描述创建真正的 Tool
+
+```javascript
+function createBridgeTool(ctx, state, spec) {
+  const toolName = String(spec.name || '').trim();
+  if (!toolName || toolName === 'run_code') {
+    throw new Error(`lobster-host-tools: invalid tool name "${toolName}"`);
+  }
+  return defineTool({
+    name: toolName,
+    description: String(spec.description || `LobsterAI host tool: ${toolName}`),
+    parameters: toDshParameterMap(spec.inputSchema),
+    output: {
+      schema: { type: 'json' },
+      render: renderHostToolOutput,
+      presentationMeta: (_args, value) => Array.isArray(value?.content)
+        ? { lobsterToolResult: { details: value.details ?? null, isError: value.isError === true } }
+        : null,
+    },
+    ...(typeof spec.timeoutMs === 'number' && spec.timeoutMs > 0 ? { timeoutMs: spec.timeoutMs } : {}),
+    ...(spec.deferLoading === true ? { deferLoading: true } : {}),
+    ...(spec.isConcurrencySafe === true ? { isConcurrencySafe: () => true } : {}),
+    async execute(args, exec) {
+```
+
+[host-tools.mjs · L201–220](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/host-tools.mjs#L201-L220)。
+
+从这个片段可以反推完整结构：
+
+<figure class="hx"><figcaption>Descriptor 到 DSH Tool 的转换</figcaption><div class="hx-map"><div><span>Host Descriptor<small>name / description / inputSchema / timeoutMs / deferLoading</small></span></div><div><span>toDshParameterMap<small>递归处理参数定义与 required</small></span></div><div><span class="hx-custom">defineTool({ ... })</span></div><div><span>parameters<small>模型可使用的参数结构</small></span><span>output<small>JSON 结果、渲染与 presentationMeta</small></span><span>execute<small>实际回调函数</small></span></div><div><span>ctx.tools.register<small>将定义加入 DSH Tool Registry</small></span></div></div></figure>
+
+- `parameters` 是参数结构，不是执行权限。
+- `output.schema` 为 JSON，并通过 render 提供文本结果及 presentationMeta。
+- `timeoutMs` 来自工具描述（有效正数才设置）。
+- `isConcurrencySafe` 仅当 Provider 显式声明 true 时才传入安全回调，并不替宿主证明线程或状态安全。
+- `deferLoading` 是加载/暴露相关的元数据，不是凭据或权限本身。
+
+真实代码拒绝非法空名字以及 `run_code`，并对 scheduler、memory 和交付工具存在专门检查。第三课会进一步分析这些能力如何受到统一治理。
+
+---
+
+## 十八、第四步：真正的工具调用为什么是反向通信？
+
+前面所有代码只是将“能力描述”传给 DSH，还没有运行一个 Office Tool。
+
+当 Agent 根据模型输出产生 Tool Call，例如某个 Office 工具，并由 Tool Runtime 进入 execute 时，真正的业务动作发生在 Electron Main。
+
+### 18.1 DSH Wrapper：只发送执行所需数据
+
+在 `createBridgeTool` 逻辑中，它从执行上下文解析 sessionId，并从宿主绑定获取 agentId、workspaceDir 等信息（[host-tools.mjs · L220–255](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/host-tools.mjs#L220-L255)）。
+
+随后调用：
+
+```javascript
+      const result = await callLobsterBridge(
+        state,
+        '/dsh-bridge/tool-execute',
+        {
+          toolName,
+          ...(Array.isArray(bound?.remoteAllowedAgentIds) ? { remoteRequestId: bound.remoteRequestId } : {}),
+          args,
+          callId: exec.callId,
+          sessionId,
+          agentId: bound?.agentId ?? 'main',
+          coworkSessionId: bound?.coworkSessionId,
+          ...(workspaceDir ? { workspaceDir } : {}),
+        },
+        exec.signal,
+      );
+      if (!result.available) {
+        throw new Error(
+          `Host tool "${toolName}" requires a live LobsterAI desktop bridge (${result.error})`,
+        );
+      }
+      if (!result.ok) {
+        throw new Error(result.error || `Host tool "${toolName}" failed`);
+      }
+      return result.data ?? { ok: true };
+    },
+```
+
+[host-tools.mjs · L257–281](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/host-tools.mjs#L257-L281)。
+
+特别关注这些字段：
+
+| 字段 | 作用 |
+| --- | --- |
+| toolName | 选择宿主执行路由 |
+| args | 模型实际传入、经 Tool Runtime 处理的参数 |
+| callId | 对齐本次 Tool Call 与结果 |
+| sessionId | DSH 会话标识 |
+| coworkSessionId | 产品层会话标识（如果绑定存在） |
+| agentId | 对应宿主 Agent；未绑定时默认 main |
+| workspaceDir | 可用时传递工作空间上下文 |
+| remoteRequestId | 特定远程调用绑定信息 |
+| signal | DSH 当前执行的取消信号，传入 fetch 而非作为 JSON |
+
+本质上，**注册工具与调用工具分别走两个方向**：
+
+<figure class="hx"><figcaption>双向通信：配置控制面与执行数据面</figcaption><div class="hx-map"><div><span>Electron Main<small>Provider 列表、真实执行函数</small></span><span>DSH<small>Cordis Tool Runtime</small></span></div><div><span class="hx-custom">控制面：Main → DSH<small>HTTP RPC syncHostTools，将描述同步过去</small></span></div><div><span>DSH 注册 Tool / Agent 选择 Tool</span></div><div><span class="hx-custom">数据面：DSH → Main<small>POST /dsh-bridge/tool-execute，携带执行数据</small></span></div><div><span>Main · Host Bridge<small>鉴权、路由、运行 Provider</small></span></div><div><span>Main → DSH<small>JSON 结果 → Tool Runtime → Agent Loop</small></span></div></div></figure>
+
+### 18.2 shared-state.mjs：真正的 Client
+
+```javascript
+export async function callLobsterBridge(state, pathname, payload, signal) {
+  if (!state.bridgeUrl) {
+    return { available: false, ok: false, error: 'LobsterAI host bridge URL is not configured' };
+  }
+  const normalizedPath = pathname.startsWith('/') ? pathname : `/${pathname}`;
+  const url = `${state.bridgeUrl}${normalizedPath}`;
+  const headers = {
+    'content-type': 'application/json',
+    'accept': 'application/json',
+  };
+  if (state.bridgeSecret) {
+    headers['authorization'] = `Bearer ${state.bridgeSecret}`;
+  }
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload ?? {}),
+    signal,
+  });
+```
+
+[shared-state.mjs · L272–307](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/shared-state.mjs#L272-L307)。
+
+可以看出，Host Bridge 请求通过本机 HTTP POST 发出，Bearer secret（如已配置）放在 HTTP Header，而不是供模型填写的工具参数里，取消 signal 直接传给 fetch。
+
+响应处理会区分 Bridge URL 未配置、无效 JSON、bridgeError、非 2xx 等状态；fetch 自身被取消或网络异常还可能直接抛出。DSH wrapper 在 Bridge 不可用或执行失败时会上抛错误。
+
+### 18.3 Electron Main：Bridge Server 收到请求后如何路由？
+
+Host Manager 在 `127.0.0.1` 监听操作系统分配的端口（[dshHostManager.ts · L1814–1814](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostManager.ts#L1814-L1814)），并校验 Bearer 凭据（[dshHostManager.ts · L1839–1857](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostManager.ts#L1839-L1857)）。它不是可以暴露到公网的通用工具执行服务。
+
+对于特定远程调用还会检查远控授权绑定（[dshHostManager.ts · L1871–1876](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostManager.ts#L1871-L1876)）。
+
+路由的核心逻辑是：
+
+```typescript
+        const tool = this.bridgeTools.get(request.toolName) ?? this.fallbackBridgeTool;
+        if (!tool) {
+          res.writeHead(404, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: `No host tool handler registered for "${request.toolName}"` }));
+          return;
+        }
+```
+
+[dshHostManager.ts · L1877–1922](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostManager.ts#L1877-L1922)。
+
+`bridgeTools` 对应显式注册的内部 handler，例如内置 Memory 和 Scheduler；如果未命中，则走 fallback handler。在 `dshHostBridgeWiring.ts` 中设置的 fallback 如下：
+
+```typescript
+  hostManager.setFallbackBridgeToolHandler(async (req) => {
+    const provider = providerByToolName.get(req.toolName);
+    if (!provider) {
+      throw new Error(`No native host tool provider registered for "${req.toolName}"`);
+    }
+    return provider.execute(req.toolName, req.args, {
+      ...(req.remoteRequestId ? { remoteRequestId: req.remoteRequestId } : {}),
+      sessionId: req.sessionId,
+      agentId: req.agentId,
+      coworkSessionId: req.coworkSessionId,
+      callId: req.callId,
+      ...(req.signal ? { signal: req.signal } : {}),
+    });
+  });
+```
+
+[dshHostBridgeWiring.ts · L733–746](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostBridgeWiring.ts#L733-L746)。
+
+这就将 DSH 的通用 toolName / args 重新映射到具体产品 Provider 的 execute。对于我们之前的 Office 示例，实际会进入 editor 的 callTool。
+
+<figure class="hx"><figcaption>从 Agent Tool Call 到宿主返回</figcaption><section data-scenarios="[[&quot;Office 调用&quot;,[&quot;模型｜生成 mcp__lobster-word__word_edit 的工具调用（仅模拟，不写入文档）。&quot;,&quot;DSH Tool Runtime｜定位已注册的 wrapper；前提是通过适用的治理策略。&quot;,&quot;Wrapper｜打包 toolName / args / callId / Session 等信息，POST 到 Host Bridge。&quot;,&quot;Main｜检查 Bridge 请求，再通过 fallback Map 找到 Office Provider。&quot;,&quot;Provider｜路由到目标编辑器的 callTool。&quot;,&quot;返回｜JSON 结果进入 DSH Tool Runtime，下一次模型请求可读取工具结果。&quot;]],[&quot;工具被移除&quot;,[&quot;模型｜引用一个上一轮仍存在的教学工具名。&quot;,&quot;DSH｜如果工具已从 Registry 移除，无法再正常分派。&quot;,&quot;另一种情况｜如果旧 wrapper 已开始执行但 Main 路由已移除，fallback 找不到 Provider 并抛错。&quot;,&quot;结果｜不能把未执行的工具报告为成功；需由上层处理并重新规划。&quot;]],[&quot;Bridge 未就绪&quot;,[&quot;DSH｜已注册工具并准备回调宿主。&quot;,&quot;Bridge Client｜发现未配置 URL，或回调请求失败。&quot;,&quot;Wrapper｜Bridge 不可用或失败时抛出错误。&quot;,&quot;结果｜工具没有正常结果；Agent 不应伪造执行成功。&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 从 Agent Tool Call 到宿主返回</b><div class="hx-buttons"><button type="button">Office 调用</button><button type="button">工具被移除</button><button type="button">Bridge 未就绪</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
+
+### 18.4 返回结果如何反馈给模型？
+
+真实工具可以返回文本块数组，也可能返回普通对象。Host Tools 使用：
+
+```javascript
+function renderHostToolOutput(_args, value) {
+  if (Array.isArray(value?.content) && value.content.every(block => block?.type === 'text' && typeof block.text === 'string')) {
+    return value.content;
+  }
+  const text = typeof value === 'string' ? value
+    : typeof value?.text === 'string' ? value.text : JSON.stringify(value ?? null);
+  return [{ type: 'text', text }];
+}
+```
+
+[host-tools.mjs · L103–110](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/host-tools.mjs#L103-L110)。
+
+文本块可直接保留；其他值转成字符串或 JSON 文本。另外 `presentationMeta` 会在特定结果结构中保留 details 和 isError 等元数据。
+
+所以原生工具返回一个结构化业务结果后，不需要 Electron 自己再写一轮模型调用。Tool Runtime 会按其工具执行流程将结果纳入上下文，随后由 Agent Loop 决定是否继续调用模型或其他工具。
+
+记住：HTTP 回调成功与工具业务成功也不是同一个概念，结构化返回中还可能含有业务错误标记。
+
+---
+
+## 十九、取消与超时：跨进程工具不能只是一个 Promise
+
+我们之前学习过 DSH 的 Effect、Fiber 与 AbortSignal。现在遇到一个真正的产品问题。
+
+假设用户让 Agent 生成一份文档。原生操作可能要几十秒，甚至几分钟。用户点击“停止”时，如果只停止界面显示，Electron 仍继续执行工具，就会出现资源泄漏甚至用户不期望的副作用。
+
+### 19.1 取消信号如何跨 HTTP 边界？
+
+DSH 的 `exec.signal` 不是可以通过 JSON 序列化传递的对象。LobsterAI 采用了连接生命周期来传递取消。
+
+Host Manager 的真实代码：
+
+```typescript
+        const controller = new AbortController();
+        const onDisconnect = () => controller.abort();
+        res.once('close', onDisconnect);
+        // A desktop approval or a media render can outlast fetch's five-minute
+        // header and body deadlines. Whitespace keeps the JSON response open.
+        res.setHeader('content-type', 'application/json');
+        const keepalive = setInterval(() => {
+          if (!res.destroyed) res.write(' ');
+        }, BRIDGE_KEEPALIVE_MS);
+        keepalive.unref();
+        try {
+          if (res.destroyed) return;
+          const data = await tool.execute({ ...request, signal: controller.signal });
+          if (!res.destroyed) {
+            res.end(JSON.stringify(data ?? { ok: true }));
+          }
+        } finally {
+          clearInterval(keepalive);
+          res.off('close', onDisconnect);
+        }
+```
+
+[dshHostManager.ts · L1901–1920](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostManager.ts#L1901-L1920)。
+
+<figure class="hx"><figcaption>跨进程取消传播链路</figcaption><div class="hx-map"><div><span>用户停止当前 Agent / Tool 执行</span></div><div><span>DSH exec.signal.abort()<small>中止 Host Bridge fetch</small></span></div><div><span>HTTP 回调连接关闭</span></div><div><span class="hx-custom">Electron Main<small>res close → controller.abort()</small></span></div><div><span>Provider.execute(context.signal)<small>可合作取消的原生工作收到信号</small></span></div><div><span>finally<small>清理 keepalive 与监听器</small></span></div></div></figure>
+
+这里用到两个 AbortController 作用域：
+
+- DSH 侧负责终止本次 fetch。
+- Electron Main 侧根据请求响应连接的关闭创建本地取消信号，再把信号转交给执行 Provider。
+
+要注意：**取消是协议与工具实现共同完成的合作式能力，不是自动回滚。** 有的 Provider 会检查 signal 并中止耗时操作；例如前面 Office Provider 的 execute 摘录没有继续转交 signal，因此不能仅凭 Bridge 层的取消设计就保证已经发起的所有 Office 操作均能被中断或撤回。
+
+同样，服务器 keepalive 定时发送空白字符只是为了避免长耗时请求的连接过早因空闲而被关闭，它不是模型 token 流，也不是工具进度事件。Tool timeout、HTTP timeout 和实际业务执行时长需要分别考虑。
+
+<figure class="hx"><figcaption>工具完成、失败与取消</figcaption><section data-scenarios="[[&quot;正常返回&quot;,[&quot;DSH｜发起 HTTP 回调，传入本次 exec.signal。&quot;,&quot;Main｜为此请求创建 AbortController，并开始等待工具。&quot;,&quot;Provider｜产生结果并完成 Promise。&quot;,&quot;Main｜返回 JSON，finally 清理定时器和连接监听。&quot;]],[&quot;中途取消&quot;,[&quot;DSH｜工具正在执行，用户停止。&quot;,&quot;Client｜exec.signal 中止 fetch，连接关闭。&quot;,&quot;Main｜res close 触发本地 AbortController.abort()。&quot;,&quot;Provider｜若实现合作式取消，则停止未完成工作；已完成的副作用不会自动回滚。&quot;]],[&quot;工具失败&quot;,[&quot;DSH｜发起已注册工具调用。&quot;,&quot;Main｜Provider 执行中遇到参数或业务问题。&quot;,&quot;Bridge｜将失败返回给 DSH；wrapper 不会伪造成功。&quot;,&quot;Agent｜根据 Tool Runtime 的错误处理继续、报告或结束。&quot;]]]" data-next="下一步"><span class="hx-count"></span><b>交互演示 · 工具完成、失败与取消</b><div class="hx-buttons"><button type="button">正常返回</button><button type="button">中途取消</button><button type="button">工具失败</button></div><div class="hx-track"><i></i></div><output aria-live="polite"></output><div class="hx-actions"><button type="button" data-back>上一步</button><button type="button" data-forward>下一步</button><button type="button" data-restart>重置</button></div></section></figure>
+
+### 19.2 为什么不能用“已注册”代表“有权限执行”？
+
+到现在我们解决的只是工具**接入**，还没有解决工具**治理**。生产级 Agent 至少有三个不同判断：
+
+<figure class="hx"><figcaption>工具能力的三个不同层次</figcaption><div class="hx-map"><div><span>已注册 Registry<small>这个工具具备可调用的定义和执行路由</small></span></div><div><span>已披露 Disclosure<small>此 Session / 当前请求允许模型看到并选择它</small></span></div><div><span>获授权 Approval<small>具体调用满足权限规则或用户审批，才进入 execute</small></span></div></div></figure>
+
+宿主与 DSH 之间的 Bearer secret 校验的是 Bridge 请求来源，并不是用户对具体工具操作的授权。Tool Schema 的参数合法性，也不能证明写文件、访问账号或修改业务数据已经被允许。
+
+下一课将专门研究 `tool-disclosure.mjs`、`approval-guard.mjs` 及其在 Cordis Tool Runtime 中的 Hook；这里不提前把治理逻辑简化成一个 allow=true。
+
+---
+
+## 二十、动手实现 Mini Host Tools：一条真正的本机 HTTP 回调
+
+前半部分我们实现了 Mini Model Bridge。现在实现独立的 Mini Host Tools，体会“描述在 DSH，实现在宿主”的核心思想。
+
+目标：
+
+1. 模拟 Electron Main 侧的 Provider、Descriptor 和按工具名归属的 Map。
+2. 模拟 DSH 侧的 Registry 和完整列表同步。
+3. 通过真实的本机 HTTP 回调执行一个虚拟表格读取工具。
+4. 通过随机生成的临时 secret 验证请求。
+5. 测试重复名称、参数错误、热移除和跨 HTTP 取消。
+
+示例在一个 Node.js 进程中模拟两个角色，用真实环回 HTTP 连接把它们分开。它不启动 Electron 或 DSH，不读取或修改任何实际 Office 文件，不把服务暴露在公网，也不代替生产环境完整的安全策略。
+
+保存为 `mini-host-tools.mjs`，使用现代 Node.js 运行。
+
+```javascript
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+// Electron Main（模拟）：真正持有产品工具实现。
+let enabled = true;
+let executed = 0;
+let notifyStarted;
+let notifyCancelled;
+const provider = {
+  listDescriptors() {
+    return enabled ? [{
+      name: 'mock_office_read',
+      description: '读取虚拟表格',
+      inputSchema: {
+        type: 'object',
+        properties: { sheet: { type: 'string' } },
+        required: ['sheet'],
+      },
+    }] : [];
+  },
+  async execute(name, args, { signal }) {
+    assert.equal(name, 'mock_office_read');
+    if (typeof args.sheet !== 'string') throw new Error('sheet must be a string');
+    if (args.sheet === 'slow') {
+      notifyStarted?.();
+      try {
+        await sleep(10_000, null, { signal });
+      } catch (error) {
+        notifyCancelled?.();
+        throw error;
+      }
+    }
+    executed++;
+    return { content: [{ type: 'text', text: 'Mock sheet: ' + args.sheet }] };
+  },
+};
+const owners = new Map();
+function collectDescriptors(providers) {
+  owners.clear();
+  const tools = [];
+  for (const p of providers) {
+    for (const d of p.listDescriptors()) {
+      if (!d.name || owners.has(d.name)) continue;
+      owners.set(d.name, p);
+      tools.push(d);
+    }
+  }
+  return tools;
+}
+
+const secret = randomBytes(24).toString('hex');
+const server = createServer(async (req, res) => {
+  const reply = (status, data) => {
+    if (!res.destroyed) {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(data));
+    }
+  };
+  if (req.method !== 'POST' || req.url !== '/dsh-bridge/tool-execute') {
+    return reply(404, { error: 'Unknown endpoint' });
+  }
+  if (req.headers.authorization !== 'Bearer ' + secret) {
+    return reply(401, { error: 'Unauthorized' });
+  }
+  const abort = new AbortController();
+  res.once('close', () => abort.abort());
+  try {
+    // 只接收本例自身的有限大小 JSON。
+    let raw = '';
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 16_384) return reply(413, { error: 'Too large' });
+    }
+    const { toolName, args, sessionId, callId } = JSON.parse(raw);
+    const owner = owners.get(toolName);
+    if (!owner) return reply(404, { error: 'Unknown tool' });
+    const result = await owner.execute(toolName, args, {
+      sessionId, callId, signal: abort.signal,
+    });
+    reply(200, result);
+  } catch (error) {
+    reply(400, { error: error.message });
+  }
+});
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const url = 'http://127.0.0.1:' + server.address().port
+  + '/dsh-bridge/tool-execute';
+
+// DSH（模拟）：这里只保存工具定义和转发函数。
+const builtins = new Set(['lobster_memory_search']);
+const registry = new Map();
+
+function syncHostTools(descriptors) {
+  registry.clear(); // 模拟真实动态注册的先清理、后注册
+  const skipped = [];
+  for (const d of descriptors) {
+    if (builtins.has(d.name) || registry.has(d.name)) {
+      skipped.push(d.name);
+      continue;
+    }
+    registry.set(d.name, {
+      descriptor: d,
+      async execute(args, context) {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: 'Bearer ' + secret,
+          },
+          body: JSON.stringify({
+            toolName: d.name, args,
+            sessionId: context.sessionId, callId: context.callId,
+          }),
+          signal: context.signal,
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error);
+        return body;
+      },
+    });
+  }
+  return { dynamicTools: [...registry.keys()], skipped };
+}
+
+async function invoke(name, args, signal) {
+  const tool = registry.get(name);
+  if (!tool) throw new Error('Tool not registered');
+  return tool.execute(args, { sessionId: 's1', callId: 'c1', signal });
+}
+
+try {
+  // 1. 同名 descriptor 去重，静态工具不可被动态条目覆盖。
+  const specs = collectDescriptors([provider, provider]);
+  assert.equal(specs.length, 1);
+  assert.deepEqual(syncHostTools([
+    ...specs, ...specs, { name: 'lobster_memory_search' },
+  ]), { dynamicTools: ['mock_office_read'],
+        skipped: ['mock_office_read', 'lobster_memory_search'] });
+
+  // 2. 注册不会执行产品能力。
+  assert.equal(executed, 0);
+
+  // 3. DSH -> HTTP callback -> Main -> tool result。
+  const result = await invoke('mock_office_read', { sheet: 'Summary' });
+  assert.equal(result.content[0].text, 'Mock sheet: Summary');
+  assert.equal(executed, 1);
+  console.log(result.content[0].text);
+
+  // 4. 无凭据的直接请求被拒绝。
+  const unauthorized = await fetch(url, { method: 'POST' });
+  assert.equal(unauthorized.status, 401);
+
+  // 5. 宿主进行自己的参数校验。
+  await assert.rejects(invoke('mock_office_read', {}), /sheet must be a string/);
+
+  // 6. 中止 DSH fetch，宿主感知连接关闭并取消模拟工作。
+  const started = new Promise(resolve => { notifyStarted = resolve; });
+  const cancelled = new Promise(resolve => { notifyCancelled = resolve; });
+  const abort = new AbortController();
+  const running = assert.rejects(
+    invoke('mock_office_read', { sheet: 'slow' }, abort.signal),
+    { name: 'AbortError' },
+  );
+  await started;
+  abort.abort();
+  await running;
+  await Promise.race([
+    cancelled,
+    sleep(2_000).then(() => { throw new Error('host cancel timed out'); }),
+  ]);
+  assert.equal(executed, 1);
+
+  // 7. 禁用 Provider，重新同步，旧动态工具不可调用。
+  enabled = false;
+  assert.deepEqual(syncHostTools(collectDescriptors([provider])).dynamicTools, []);
+  await assert.rejects(invoke('mock_office_read', { sheet: 'Summary' }),
+    /Tool not registered/);
+  assert(builtins.has('lobster_memory_search'));
+
+  console.log('All 7 host tool checks passed.');
+} finally {
+  server.closeAllConnections();
+  await new Promise(resolve => server.close(resolve));
+}
+```
+
+运行：
+
+```bash
+node mini-host-tools.mjs
+```
+
+预期输出：
+
+```text
+Mock sheet: Summary
+All 7 host tool checks passed.
+```
+
+这个练习包含两张独立的路由表：
+
+- Main 的 owners：toolName → 真正的执行 Provider。
+- 模拟 DSH 的 registry：toolName → 工具描述和 HTTP 转发函数。
+
+两张表并不能互相替代。只有 Main 描述了工具且 DSH 成功注册，正常的 Agent Tool Call 才能沿着路由抵达执行端。
+
+为了减少代码量，示例未复现完整 DSH Value Schema 校验、审批策略、Cordis effect、重新连接或所有异常分支。它重点验证工具注册与真实 HTTP 回调之间的解耦，以及合作式取消传播。
+
+### 20.1 扩展练习：为自己的研究 Agent 接入工具
+
+在现有 mini 实现上增加一个只返回 mock 数据的 `research_get_financial_summary`，不要修改 Mini Registry 的 execute 分发逻辑。
+
+1. 增加一个 ResearchProvider，声明 ticker 必填。
+2. 让 OfficeProvider 和 ResearchProvider 同时注册。
+3. 禁用 OfficeProvider 并同步完整清单，验证 ResearchProvider 仍可调用。
+4. 对照原始 LobsterAI 代码，思考在第三课如何增加按 Session 的 Disclosure 与 Approval Guard。
+
+<details><summary>查看参考答案思路</summary>
+
+```javascript
+const researchProvider = {
+  listDescriptors: () => [{
+    name: 'research_get_financial_summary',
+    description: '查询虚拟财务摘要',
+    inputSchema: {
+      type: 'object',
+      properties: { ticker: { type: 'string' } },
+      required: ['ticker']
+    }
+  }],
+  async execute(name, args, context) {
+    if (name !== 'research_get_financial_summary'
+        || typeof args.ticker !== 'string') {
+      throw new Error('Invalid research request');
+    }
+    context.signal?.throwIfAborted();
+    return { ticker: args.ticker, text: 'Mock financial summary' };
+  }
+};
+
+// 完整快照：不必改变 Registry 的通用转发函数。
+syncHostTools(collectDescriptors([provider, researchProvider]));
+```
+
+现有例子的 provider.enabled 逻辑在外层变量 enabled 中维护。将 enabled 设为 false 后重新同步上述两个 Provider，Office 工具消失，Research 工具仍保留。
+
+启用或禁用工具不是审批行为；真正的权限守卫会在接下来的课程中研究。
+
+</details>
+
+---
+
+## 二十一、Host Tools 源码阅读顺序与测试
+
+建议按照这条链进行 VS Code 跟读：
+
+| 顺序 | 真实源码 | 阅读重点 |
+| --- | --- | --- |
+| 1 | [cordis.patch.yml](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/cordis.patch.yml#L260-L270) | 插入 Host Tools 插件，和 Disclosure/Approval 的关系 |
+| 2 | [dshHostBridgeWiring.ts](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostBridgeWiring.ts#L91-L98) | HostToolProvider 接口 |
+| 3 | [dshOfficeToolProvider.ts](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshOfficeToolProvider.ts#L23-L58) | Office descriptors 与真实执行分离 |
+| 4 | [dshHostBridgeWiring.ts](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostBridgeWiring.ts#L717-L758) | 收集工具、Provider 路由、fallback |
+| 5 | [dshHostManager.ts](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostManager.ts#L1154-L1158) | Main → DSH 热同步 |
+| 6 | [ops-rpc.mjs](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/ops-rpc.mjs#L830-L836) | RPC 到 Cordis 插件 |
+| 7 | [host-tools.mjs](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/host-tools.mjs#L285-L357) | 动态工具生命周期与注册 |
+| 8 | [host-tools.mjs](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/host-tools.mjs#L41-L110) | Schema 转换及 Tool 输出 |
+| 9 | [host-tools.mjs](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/host-tools.mjs#L201-L283) | Tool wrapper、会话上下文与回调 |
+| 10 | [shared-state.mjs](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/dsh-bundles/lobsterai-host/plugins/shared-state.mjs#L272-L307) | HTTP Client、鉴权头、取消信号 |
+| 11 | [dshHostManager.ts](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostManager.ts#L1877-L1922) | HTTP Server 反向执行及取消 |
+| 12 | [dshHostBridgeWiring.test.ts](https://github.com/netease-youdao/lobsterai/blob/87c83fba5bd7ee2711b323f5580934651270f7dc/src/main/libs/dsh/dshHostBridgeWiring.test.ts#L333-L371) | 上游测试：mock Provider、同步与执行路由 |
+
+上游测试使用 Mock Provider 和模拟 Host Manager，验证 descriptor 同步、内置 Memory handler 及 fallback 动态路由；它没有在该测试中真正修改 Word 文档。这种测试思路与我们刚才写的 Mini Host Tools 一样：先验证编排契约，再验证实际接入的产品能力。
+
+```bash
+rg -n 'HostToolProvider|collectDescriptors|syncHostTools' src/main dsh-bundles
+rg -n 'createBridgeTool|toDshParameterMap|callLobsterBridge' dsh-bundles
+rg -n 'tool-execute|fallbackBridgeTool' src/main/libs/dsh
+```
+
+---
+
+## 二十二、第二课总结：接管 Agent 的大脑和手
+
+<figure class="hx"><figcaption>Model Bridge 与 Host Tools 的完整闭环</figcaption><div class="hx-map"><div><span>用户选择模型并提出任务<small>Electron UI → Host RPC → DSH Session</small></span></div><div><span class="hx-custom">Model Bridge<small>Provider / Model / thinking / Context Window → ctx.llm</small></span></div><div><span>模型输出<small>文本或 Tool Call</small></span></div><div><span>DSH Tool Runtime<small>解析工具调用，执行适用的治理流程</small></span></div><div><span class="hx-custom">Host Tools<small>ctx.tools wrapper → 反向 HTTP Bridge → Main Provider</small></span></div><div><span>Tool Result<small>DSH Session / Agent Loop → 下一次模型调用</small></span></div><div><span>用户收到最终结果<small>Electron Host 事件桥接</small></span></div></div></figure>
+
+现在我们可以清楚地看到，LobsterAI 在 Agent Loop 外围做了两件非常重要的事情：
+
+- **Model Bridge 接管模型调用能力**：把产品的模型配置翻译成 DSH 所需的 Adapter / Provider 路由，复用 pi-ai 处理不同协议。
+- **Host Tools 接管产品工具能力**：把宿主原生服务的描述与执行分开，在 DSH 注册轻量 wrapper，在 Electron Main 完成真实工作。
+
+它没有用两套不同的 Agent Loop 来适配不同模型，也没有把 Office 等业务逻辑直接塞进 DSH 核心。
+
+本课新增 Host Tools 部分基于同一固定版本的真实源码静态分析；图示和交互为教学模拟，Mini Host Tools 使用本机 HTTP 模拟两个角色，不代表实际 Electron/DSH 产品已做端到端集成测试。
+
+## 下一课：Tool Disclosure 与 Approval Guard
+
+按照六课计划，第三课研究的核心问题是：**工具越来越多时，如何让模型只看到需要的能力，并保证实际执行不会越过权限边界？**
+
+我们将深入：
+
+- `tool-disclosure.mjs`：渐进式工具披露与按 Session 的能力管理。
+- `approval-guard.mjs`：执行前权限检查与 Cordis Hook。
+- 工具注册、披露、权限判断和用户审批四者之间的关系。
+- Host Tools、MCP、Skills 与不同执行场景中的工具治理。
+
+第四课、第五课、第六课仍分别是 Multi-Agent 与 Persona Scope，Memory、Session、Compaction，以及 Scheduler、IM 与 Remote Control。之后继续按专题目录所列的正式六课主线学习，不将补充阅读另计为课次。

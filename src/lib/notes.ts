@@ -8,6 +8,7 @@ type NoteMeta = {
   series: string;
   topic?: string;
   lesson?: number;
+  supplement?: true;
   date: string;
   description?: string;
   tags?: string[];
@@ -24,9 +25,10 @@ export const notes = Object.entries(files)
       !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) ||
       !series.some(s => s.id === m.series) ||
       !m.title?.trim() ||
-      ((m.topic != null || m.lesson != null) &&
+      ((m.topic != null || m.lesson != null || m.supplement != null) &&
         (!topics.some(t => t.id === m.topic && t.series === m.series) ||
-         !Number.isInteger(m.lesson) || (m.lesson ?? -1) < 0)) ||
+         (m.supplement === true ? m.lesson != null :
+           m.supplement != null || !Number.isInteger(m.lesson) || (m.lesson ?? -1) < 0))) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       isNaN(Date.parse(date)) ||
       new Date(date).toISOString().slice(0, 10) !== date ||
@@ -36,8 +38,8 @@ export const notes = Object.entries(files)
   })
   .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 
-export const index = notes.map(({ title, topic, series: id, slug, href, file, tags, lesson }) => ({
-  title, topic, series: id, slug, href, lesson,
+export const index = notes.map(({ title, topic, series: id, slug, href, file, tags, lesson, supplement }) => ({
+  title, topic, series: id, slug, href, lesson, supplement,
   text: [
     title, file.frontmatter.subtitle, file.frontmatter.shortTitle,
     series.find(s => s.id === id)?.name, topics.find(t => t.id === topic)?.name,
@@ -48,16 +50,31 @@ export const index = notes.map(({ title, topic, series: id, slug, href, file, ta
 }));
 
 export const courses = topics.map(topic => {
-  const entries = notes.filter(n => n.topic === topic.id).sort((a, b) => a.lesson! - b.lesson!);
-  if (new Set(entries.map(n => n.lesson)).size !== entries.length)
+  const topicNotes = notes.filter(n => n.topic === topic.id);
+  const supplements = topicNotes.filter(n => n.supplement === true);
+  const sequence = topicNotes.filter(n => !n.supplement).sort((a, b) => a.lesson! - b.lesson!);
+  const entries = [...sequence, ...supplements];
+  if (new Set(sequence.map(n => n.lesson)).size !== sequence.length)
     throw new Error(topic.name + ' 的课程序号重复');
-  const intro = entries.find(n => n.lesson === 0);
-  const lessons = entries.filter(n => n.lesson! > 0);
+  const intro = sequence.find(n => n.lesson === 0);
+  const lessons = sequence.filter(n => n.lesson! > 0);
+  if (topic.plan) {
+    for (const n of lessons) {
+      const expected = topic.plan[n.lesson! - 1];
+      if (!expected || n.title !== expected.title)
+        throw new Error(topic.name + ' 第 ' + n.lesson + ' 课不符合正式课程计划');
+    }
+    if (lessons.some((n, i) => n.lesson !== i + 1))
+      throw new Error(topic.name + ' 的正式课程必须按计划顺序发布');
+  }
+  const plannedLessons = topic.plan?.map((item, i) => ({
+    ...item, lesson: i + 1, note: lessons.find(n => n.lesson === i + 1),
+  }));
   const stages = topic.stages.map((stage, i) => ({
     ...stage,
     items: lessons.filter(n => n.lesson! >= stage.start && n.lesson! < (topic.stages[i + 1]?.start ?? Infinity)),
   })).filter(stage => stage.items.length);
-  return { ...topic, entries, intro, stages };
+  return { ...topic, entries, sequence, intro, stages, supplements, lessons, plannedLessons };
 }).filter(course => course.entries.length);
 
 export const published = series.filter(s => notes.some(n => n.series === s.id));

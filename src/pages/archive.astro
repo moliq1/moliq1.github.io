@@ -10,8 +10,8 @@ import { number } from '../lib/site';
       <section class="listing">
         <h2><a href={s.href}>{s.name}</a></h2>
         {notes.filter(n => n.series === s.id).sort((a, b) =>
-          (a.topic ?? '').localeCompare(b.topic ?? '') || (a.lesson ?? 0) - (b.lesson ?? 0)
-        ).map(n => <a class="entry" href={n.href}><span>{n.lesson === 0 ? '导读' : n.lesson ? number(n.lesson) : '·'}</span>{n.title}</a>)}
+          (a.topic ?? '').localeCompare(b.topic ?? '') || Number(!!a.supplement) - Number(!!b.supplement) || (a.lesson ?? 0) - (b.lesson ?? 0)
+        ).map(n => <a class="entry" href={n.href}><span>{n.supplement ? '补充' : n.lesson === 0 ? '导读' : n.lesson ? number(n.lesson) : '·'}</span>{n.title}</a>)}
       </section>
     ))}
   </div>

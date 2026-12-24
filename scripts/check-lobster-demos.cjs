@@ -52,7 +52,7 @@ assert.equal(patchResult.children.length,8)
 assert.match(yaml.textContent,/lobster-web-search-bridge/)
 console.log('Three interactive demos tested successfully (mock DOM).')
 
-// Lesson 2: drive both simulated approval outcomes and multiplexed frames.
+// Supplemental communication reading: drive both simulated approval outcomes and multiplexed frames.
 const approvalRows = Array.from({length:6}, () => {
   const row = new E(), title = new E()
   row.querySelector = selector => selector === 'b' ? title : null
@@ -110,4 +110,58 @@ click(mux,'reset')
 assert(!mux['[data-next]'].disabled)
 assert.deepEqual(received('A'),['等待数据...'])
 assert.deepEqual(received('B'),['等待数据...'])
-console.log('Lesson 2 approval and WebSocket Mux demos tested successfully (mock DOM).')
+console.log('Supplemental approval and WebSocket Mux demos tested successfully (mock DOM).')
+
+ 
+// Formal lesson 2: verify every Model Bridge + Host Tools stepper using the built HTML.
+class StepElement {
+  constructor(){this.children=[]; this.textContent=''; this.style={}; this.dataset={}; this.attrs={}; this.disabled=false; this.classList={contains:()=>false}}
+  append(...c){this.children.push(...c)}
+  replaceChildren(...c){this.children=c}
+  setAttribute(k,v){this.attrs[k]=v}
+}
+function decodeScenario(s){return s.replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16))).replace(/&#([0-9]+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')}
+const secondHtml=fs.readFileSync('dist/notes/lobsterai-04/index.html','utf8');
+const secondSections=[...secondHtml.matchAll(/<section data-scenarios="([^"]+)" data-next="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+assert(secondSections.length>=8, 'Model Bridge or Host Tools demo missing');
+let paths=0;
+for(const [,raw,next,markup] of secondSections){
+  const scenarios=JSON.parse(decodeScenario(raw));
+  assert.equal((markup.match(/<button\b/g)||[]).length,scenarios.length+3);
+  for (const attr of ['data-back','data-forward','data-restart']) assert(markup.includes(attr));
+  const buttons=scenarios.map(()=>new StepElement());
+  const selectors={output:new StepElement(),'.hx-count':new StepElement(),'.hx-track i':new StepElement(),'[data-forward]':new StepElement(),'[data-back]':new StepElement(),'[data-restart]':new StepElement()};
+  const root=new StepElement();root.dataset={scenarios:decodeScenario(raw),next:decodeScenario(next)}
+  root.querySelector=s=>selectors[s]??null;root.querySelectorAll=()=>buttons;
+  const lab=new StepElement();lab.querySelector=s=>s==='section'?root:null;
+  const doc={createElement:()=>new StepElement(),querySelectorAll:s=>s==='figure.hx'?[lab]:[]};
+  vm.runInNewContext(fs.readFileSync('src/lib/harness.js','utf8'),{document:doc});
+  for(let j=0;j<buttons.length;j++){
+    buttons[j].onclick();assert.equal(buttons[j].attrs['aria-pressed'],'true');
+    assert(selectors['[data-back]'].disabled);
+    for(let step=0;step<scenarios[j][1].length;step++){
+      assert.equal(selectors.output.children.length,step+1);
+      const label=scenarios[j][1][step].split('｜')[0];
+      const latest=selectors.output.children.at(-1).children;
+      assert.equal(latest[0].textContent,label);assert(latest[1].textContent.length>0);
+      if(step+1<scenarios[j][1].length)selectors['[data-forward]'].onclick();
+    }
+    assert(selectors['[data-forward]'].disabled);
+    if(scenarios[j][1].length>1){selectors['[data-back]'].onclick();assert.equal(selectors.output.children.length,scenarios[j][1].length-1)}
+    selectors['[data-restart]'].onclick();assert.equal(selectors.output.children.length,1);
+    paths++;
+  }
+}
+assert(paths>=24, '缺少原有或新增的互动路径');
+console.log(paths+' Model Bridge and Host Tools scenarios passed (mock DOM).');
+
+// Run both complete, self-contained teaching examples directly from Markdown.
+const { execFileSync } = require('node:child_process');
+const secondMd=fs.readFileSync('src/notes/lobsterai-04.md','utf8');
+for(const [file, marker] of [['mini-model-bridge.mjs','All 7 checks passed.'],['mini-host-tools.mjs','All 7 host tool checks passed.']]){
+  const code=secondMd.slice(secondMd.indexOf('`'+file+'`')).match(/\x60\x60\x60javascript\n([\s\S]*?)\n\x60\x60\x60/)?.[1];
+  assert(code && code.includes(marker), 'Missing complete example ' + file);
+  const output=execFileSync(process.execPath,['--input-type=module'],{input:code,encoding:'utf8',timeout:20000});
+  assert(output.includes(marker), file+' did not finish');
+}
+console.log('Both complete LobsterAI lesson 2 examples executed successfully.');

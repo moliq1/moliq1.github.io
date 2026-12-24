@@ -87,7 +87,7 @@
       if (index.some(n => n.topic === t.id) && matches([t.name, t.desc].join(' ')))
         put(t.name, offline ? '#' + t.id : t.href, '专题');
     for (const n of index)
-      if (matches(n.text)) put(n.title, offline ? '#notes/' + n.slug : n.href, n.lesson === 0 ? '导读' : n.lesson ? '第 ' + n.lesson + ' 课' : (series.find(t => t.id === n.series)?.name || '笔记'));
+      if (matches(n.text)) put(n.title, offline ? '#notes/' + n.slug : n.href, n.supplement ? '补充阅读' : n.lesson === 0 ? '导读' : n.lesson ? '第 ' + n.lesson + ' 课' : (series.find(t => t.id === n.series)?.name || '笔记'));
     if (!results.childElementCount) {
       const p = document.createElement('p');
       p.textContent = '没有找到匹配的专题或笔记';

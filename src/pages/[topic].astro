@@ -14,13 +14,44 @@ const group = series.find(s => s.id === course.series)!;
     <ParentLink parent={group} kind="系列" />
     <h1>{course.name}</h1>
     <p class="muted">{course.desc}</p>
-    <ol class="directory">
-      {course.entries.map(n => (
-        <li><a href={n.href}>
-          <span>{n.lesson === 0 ? '导读' : number(n.lesson!)}</span>
-          <div><strong>{n.title}</strong><small>{n.description}</small></div>
-        </a></li>
-      ))}
-    </ol>
+    {course.plannedLessons ? (
+      <>
+        <p class="muted course-progress">正式课程：已发布 {course.lessons.length} / {course.plannedLessons.length} 课</p>
+        <ol class="directory" aria-label="正式课程计划">
+          {course.intro && <li><a href={course.intro.href}>
+            <span>导读</span><div><strong>{course.intro.title}</strong><small>{course.intro.description}</small></div>
+          </a></li>}
+          {course.plannedLessons.map(item => (
+            <li data-lesson={item.lesson} data-status={item.note ? 'published' : 'planned'}>
+              {item.note ? (
+                <a href={item.note.href}><span>{number(item.lesson)}</span><div><strong>{item.title}</strong><small>{item.question}</small><small>{item.note.description}</small></div></a>
+              ) : (
+                <div class="directory-pending"><span>{number(item.lesson)}</span><div><strong>{item.title}</strong><small>{item.question}</small></div><small class="pending-status">待学习</small></div>
+              )}
+            </li>
+          ))}
+        </ol>
+      </>
+    ) : (
+      <ol class="directory">
+        {course.sequence.map(n => (
+          <li><a href={n.href}>
+            <span>{n.lesson === 0 ? '导读' : number(n.lesson!)}</span>
+            <div><strong>{n.title}</strong><small>{n.description}</small></div>
+          </a></li>
+        ))}
+      </ol>
+    )}
+    {course.supplements.length > 0 && (
+      <section class="course-supplements" aria-label="补充阅读">
+        <h2>补充阅读</h2>
+        <p class="muted">辅助理解正式课程，不占用课程序号。</p>
+        <ul class="directory">
+          {course.supplements.map(n => <li><a href={n.href}>
+            <span>补充</span><div><strong>{n.title}</strong><small>{n.description}</small></div>
+          </a></li>)}
+        </ul>
+      </section>
+    )}
   </div>
 </Base>

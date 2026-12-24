@@ -96,17 +96,56 @@ assert(lobsterFirstLesson.includes('<h1>DSH 嵌入与 Cordis Bundle</h1>'));
 assert((lobsterFirstLesson.match(/<figure class="hx/g) || []).length >= 17, 'LobsterAI 第一课缺少原文图示或演示');
 for (const marker of ['hx-lobster-os', 'hx-lobster-compaction', 'hx-lobster-patch', 'data-os', 'data-window', 'data-headroom', 'data-patch="extend"', 'data-yaml']) assert(lobsterFirstLesson.includes(marker), 'LobsterAI 第一课缺少交互演示 ' + marker);
 assert(lobsterFirstLesson.includes('查看参考答案'), 'LobsterAI 第一课缺少动手练习');
-const lobsterSecond = base + 'notes/lobsterai-03/';
-assert(index.some(n => n.href === lobsterSecond && n.series === 'agent' && n.topic === 'lobsterai-practice' && n.lesson === 2), '缺少 LobsterAI 第二课索引');
-assert(lobsterDirectory.indexOf('href="' + lobsterSecond + '"') > lobsterDirectory.indexOf('href="' + lobsterLesson + '"'), 'LobsterAI 第二课目录顺序错误');
-assert(agent.includes('href="' + lobsterSecond + '"'));
-assert(lobsterFirstLesson.includes('rel="next" href="' + lobsterSecond + '"'));
-const lobsterSecondLesson = page('notes/lobsterai-03/', 'agent');
-assert(lobsterSecondLesson.includes('rel="prev" href="' + lobsterLesson + '"'));
-assert(lobsterSecondLesson.includes('<h1>Electron Host 与 DeepSeek Harness 通信机制</h1>'));
-assert((lobsterSecondLesson.match(/<figure class="hx/g) || []).length >= 19, 'LobsterAI 第二课缺少原文图示或演示');
-assert((lobsterSecondLesson.match(/<pre\b/g) || []).length >= 75, 'LobsterAI 第二课缺少原文代码块');
-for (const marker of ['hx-lobster-approval','hx-lobster-mux','data-allow','data-deny','data-stages','data-frames','data-agent="A"','data-agent="B"','87c83fba5bd7ee2711b323f5580934651270f7dc','MiniTypertClient','AsyncFrameQueue','followDshTurn']) assert(lobsterSecondLesson.includes(marker), 'LobsterAI 第二课缺少内容 ' + marker);
+const lobsterSupplement = base + 'notes/lobsterai-03/';
+const lobsterSecond = base + 'notes/lobsterai-04/';
+const lobsterPlan = topics.find(t => t.id === 'lobsterai-practice')?.plan;
+assert.deepEqual(lobsterPlan?.map(p => p.title), [
+  'DSH 嵌入与 Cordis Bundle', 'Model Bridge 与 Host Tools',
+  'Tool Disclosure 与 Approval Guard', 'Multi-Agent 与 Persona Scope',
+  'Memory、Session、Compaction', 'Scheduler、IM 与 Remote Control',
+], 'LobsterAI 正式六课计划不可偏离');
+const lobsterLessons = index.filter(n => n.topic === 'lobsterai-practice' && n.lesson > 0).sort((a,b) => a.lesson - b.lesson);
+assert(lobsterLessons.length >= 2 && lobsterLessons.length <= 6, 'LobsterAI 已发布课次有误');
+assert.equal(lobsterLessons[0].href, lobsterLesson);
+assert.equal(lobsterLessons[1].href, lobsterSecond);
+for (let i = 0; i < lobsterPlan.length; i++) {
+  assert(lobsterDirectory.includes(lobsterPlan[i].title), '目录缺少计划课次 ' + (i + 1));
+  assert(lobsterDirectory.includes(lobsterPlan[i].question), '目录缺少核心问题 ' + (i + 1));
+  const match = lobsterDirectory.match(new RegExp('<li data-lesson="' + (i + 1) + '" data-status="([^"]+)">([\\s\\S]*?)</li>'));
+  assert(match, '目录缺少课程状态 ' + (i + 1));
+  const n = lobsterLessons[i];
+  if (n) {
+    assert.equal(n.lesson, i + 1);
+    assert.equal(n.title, lobsterPlan[i].title);
+    assert.equal(match[1], 'published');
+    assert(match[2].includes('href="' + n.href + '"'));
+    assert(agent.includes('href="' + n.href + '"'));
+    const detail = page(n.href.slice(base.length), 'agent');
+    const prev = i === 0 ? lobsterIntro : lobsterLessons[i - 1].href;
+    assert(detail.includes('rel="prev" href="' + prev + '"'));
+    if (lobsterLessons[i + 1]) assert(detail.includes('rel="next" href="' + lobsterLessons[i + 1].href + '"'));
+    else assert(!detail.includes('rel="next"'), '末课不应跳到补充阅读或未发布课程');
+  } else {
+    assert.equal(match[1], 'planned');
+    assert(match[2].includes('待学习') && !match[2].includes('<a '), '未发布课次不应有空链接');
+  }
+}
+const supplementEntry = index.find(n => n.href === lobsterSupplement);
+assert(supplementEntry?.supplement === true && !Object.hasOwn(supplementEntry, 'lesson'), '补充阅读不能占用正式课次');
+assert(lobsterDirectory.includes('aria-label="补充阅读"') && lobsterDirectory.includes('href="' + lobsterSupplement + '"'));
+assert(lobsterDirectory.indexOf('href="' + lobsterSupplement + '"') > lobsterDirectory.indexOf('href="' + lobsterSecond + '"'));
+assert(agent.includes('href="' + lobsterSupplement + '"'));
+const supplementArticle = page('notes/lobsterai-03/', 'agent');
+assert(supplementArticle.includes('<h1>Electron Host 与 DeepSeek Harness 通信机制</h1>'));
+assert(supplementArticle.includes('补充阅读') && !supplementArticle.includes('rel="prev"') && !supplementArticle.includes('rel="next"'));
+assert((supplementArticle.match(/<figure class="hx/g) || []).length >= 19, '通信机制补充阅读缺少原文图示或演示');
+assert((supplementArticle.match(/<pre\\b/g) || []).length >= 75, '通信机制补充阅读缺少原文代码块');
+for (const marker of ['hx-lobster-approval','hx-lobster-mux','data-allow','data-deny','data-stages','data-frames','data-agent="A"','data-agent="B"','87c83fba5bd7ee2711b323f5580934651270f7dc','MiniTypertClient','AsyncFrameQueue','followDshTurn']) assert(supplementArticle.includes(marker), '补充阅读缺少内容 ' + marker);
+const lobsterSecondLesson = page('notes/lobsterai-04/', 'agent');
+assert(lobsterSecondLesson.includes('<h1>Model Bridge 与 Host Tools</h1>'));
+assert(lobsterSecondLesson.includes('第 02 课'));
+assert((lobsterSecondLesson.match(/<figure class="hx/g) || []).length >= 29, '第二课缺少模型和工具图示');
+for (const marker of ['PiAiAdapter','syncProviders','resolveSessionModelWindow','mini-model-bridge.mjs','mini-host-tools.mjs','createBridgeTool','createDshOfficeToolProvider','syncHostTools','tool-execute','AbortController','Tool Disclosure 与 Approval Guard']) assert(lobsterSecondLesson.includes(marker), '第二课缺少内容 ' + marker);
 
 for (const slug of ['cordis-01', 'cordis-02']) {
   assert(!index.some(n => n.slug === slug), '旧 Cordis 笔记仍然公开索引');

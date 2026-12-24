@@ -217,3 +217,15 @@ footer a:hover, .listing a:hover, .course a:hover, .directory a:hover strong { t
   .bar nav { gap: 8px; padding: 0 8px; max-width: calc(100% - 64px); }
   .tools button { width: 30px; }
 }
+
+/* Fixed syllabus: planned lessons are informative, never dead links. */
+.course-progress { font-size: 14px; }
+.directory-pending { display: flex; align-items: baseline; gap: 16px; padding: 16px 2px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.directory-pending > span { min-width: 32px; font-size: 15px; font-weight: 600; }
+.directory-pending > div { flex: 1; min-width: 0; }
+.directory-pending .pending-status { margin: 0; white-space: nowrap; }
+.course-supplements { margin-top: 36px; }
+.course-supplements h2 { font-size: 20px; margin-bottom: 8px; }
+.course-supplements .directory { margin-top: 16px; }
+.course-extra { border-top: 1px solid var(--line); margin-top: 16px; }
+@media (max-width: 540px) { .directory-pending { gap: 10px; } }

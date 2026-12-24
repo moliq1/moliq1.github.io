@@ -4,7 +4,7 @@ date: "2026-12-24"
 description: "沿着一次真实的聊天请求，理解 Electron IPC、Typert RPC、WebSocket Mux、流式事件、Host Bridge、工具审批与断线恢复的完整工作流程。"
 series: agent
 topic: lobsterai-practice
-lesson: 2
+supplement: true
 subtitle: "Electron Host and DeepSeek Harness Communication"
 tags: [LobsterAI, DeepSeek Harness, Cordis, Agent, RPC, Streaming]
 draft: false
@@ -12,7 +12,7 @@ draft: false
 
 第一课，我们研究了 LobsterAI 怎样将 DeepSeek Harness（DSH）打包进桌面应用，并利用 Cordis Bundle 实现对 Harness 的复用、裁剪、替换和扩展。
 
-这一课，我们开始研究 **Agent 真正运行起来之后的完整工作流程**。
+这篇补充阅读不占用正式课次，我们开始研究 **Agent 真正运行起来之后的完整工作流程**。
 
 假设用户在 LobsterAI 中输入：
 
@@ -362,7 +362,7 @@ ipcMain.handle(
 
 ### 4.2 为什么需要 DshRuntimeAdapter？
 
-这是第二课最值得学习的设计之一。
+这是本篇补充阅读最值得学习的设计之一。
 
 LobsterAI 在产品层有自己的一套会话和消息结构，而 DSH 也有自己的一套结构。
 
@@ -1977,9 +1977,9 @@ All streams completed
 
 ---
 
-## 下一课预告：模型接入与 Model Bridge
+## 正式第二课：Model Bridge 与 Host Tools
 
-第三课建议深入研究 LobsterAI 怎样利用 Cordis 复用 DSH 的 LLM Runtime，同时实现自己的多模型管理体系。
+[正式第二课](/notes/lobsterai-04/)将深入研究 LobsterAI 怎样利用 Cordis 复用 DSH 的 LLM Runtime，同时实现自己的多模型管理体系。
 
 主要研究：
 
@@ -1992,8 +1992,8 @@ All streams completed
 - Context Window 配置
 - 本地 Ollama 与第三方模型接入
 
-第三课将解决一个与本地模型使用场景非常相关的问题：
+第二课将解决一个与本地模型使用场景非常相关的问题：
 
 **一个原本以 DeepSeek 为核心的 Agent Harness，为什么能够被 LobsterAI 改造成支持多种模型、不同 API Provider 和自定义模型配置的通用 Agent 平台？**
 
-届时，我们会将之前学习的 LLM Adapter、Cordis Service 和这一课的 Host RPC 再次串联起来。
+届时，我们会将之前学习的 LLM Adapter、Cordis Service 和这篇补充阅读中的 Host RPC 再次串联起来，并深入学习 Host Tools 的注册与反向执行机制。

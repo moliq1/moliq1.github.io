@@ -33,7 +33,7 @@ draft: true
 ```
 
 - `series` 填写所属系列的 ID。独立笔记只需要指定系列。
-- 专题文章还需填写 `topic` 和 `lesson`。例如 `topic: deepseek-harness`、`lesson: 1`。可选的 `shortTitle` 用于系列目录，`subtitle` 为文章页英文副标题。示例见 `src/notes/harness-01.md`。
+- 专题正式课程还需填写 `topic` 和 `lesson`。例如 `topic: deepseek-harness`、`lesson: 1`。可选的 `shortTitle` 用于系列目录，`subtitle` 为文章页英文副标题。示例见 `src/notes/harness-01.md`。补充阅读使用 `topic` 与 `supplement: true`，不填写 `lesson`；不参与正式课次与上一篇/下一篇排序。
 - 新系列和专题在 `src/lib/site.ts` 配置。专题的 `id` 决定独立网址，`series` 指定父系列，导读文章使用 `lesson: 0`，`stages` 按每阶段第一课的序号升序填写，从 1 开始。
 - 只有显式设置 `draft: false` 的文章才会进入网站、搜索和归档。日期使用带引号的 YYYY-MM-DD，仅用于内部排序。二级和三级标题生成本页目录。公开图片可放在 public/images 中，在文章里使用 `![图片描述](/images/example.webp)`。
 
@@ -45,6 +45,23 @@ draft: true
 | engineering | 工程实践 |
 
 草稿仍会进入 Git 仓库，public 下的资源会全部公开。私密内容请另存到项目外。搜索在本地浏览器中进行，索引包含全部公开笔记的文本。
+
+## LobsterAI 实战正式六课计划
+
+专题目录以 `src/lib/site.ts` 中的 `plan` 为准。已发布课程按 `lesson` 从 1 至 6 排序；暂未编写的课程显示「待学习」，不开设空白文章，不占用 URL。课程标题和序号必须匹配计划，发布时不能跳号。后续增补内容不擅自增加正式课次。
+
+| 课程 | 学习主题 | 核心问题 |
+| --- | --- | --- |
+| 第一课 | DSH 嵌入与 Cordis Bundle | 如何将 Harness 变成自己的产品？ |
+| 第二课 | Model Bridge 与 Host Tools | 如何接管模型与工具能力？ |
+| 第三课 | Tool Disclosure 与 Approval Guard | 如何管理大量工具与权限？ |
+| 第四课 | Multi-Agent 与 Persona Scope | 如何让多个 Agent 独立工作并相互协作？ |
+| 第五课 | Memory、Session、Compaction | 如何管理长期运行的 Agent？ |
+| 第六课 | Scheduler、IM 与 Remote Control | 如何构建一个全天候个人 AI 助手？ |
+
+导读保留 `lobsterai-01.md`；第一课保留 `lobsterai-02.md`；补充阅读 Electron Host 与 DeepSeek Harness 通信机制保留原始 `lobsterai-03.md` URL；第二课保留 `lobsterai-04.md` URL，完整包含 Model Bridge 与 Host Tools。文件名用于稳定 URL，不代表正式课次；后续第三至第六课分别使用 lobsterai-05 至 lobsterai-08，且以 frontmatter 的 `lesson` 为实际编号。
+
+教学风格：真实源码、固定版本或明确来源、架构图、可运行教学代码与交互演示；保留已有文章的原始讲解、代码和图示。除正式六课外，额外主题作为补充阅读。
 
 ## 修改个人信息
 
