@@ -208,3 +208,47 @@ assert(governanceCode && governanceCode.includes('All 13 governance checks passe
 const governanceOutput=execFileSync(process.execPath,['--input-type=module'],{input:governanceCode,encoding:'utf8',timeout:20000});
 assert(governanceOutput.includes('All 13 governance checks passed.'));
 console.log('All 13 Tool Governance example checks executed successfully.');
+
+// Formal lesson 4: exercise all Multi-Agent and Persona Scope scenario paths.
+const fourthHtml=fs.readFileSync('dist/notes/lobsterai-06/index.html','utf8');
+const fourthSections=[...fourthHtml.matchAll(/<section data-scenarios="([^"]+)" data-next="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+assert(fourthSections.length>=9, 'Multi-Agent or Persona Scope demo missing');
+let fourthPaths=0;
+for(const [,raw,next,markup] of fourthSections){
+  const scenarios=JSON.parse(decodeScenario(raw));
+  assert.equal((markup.match(/<button\b/g)||[]).length,scenarios.length+3);
+  for (const attr of ['data-back','data-forward','data-restart']) assert(markup.includes(attr));
+  const buttons=scenarios.map(()=>new StepElement());
+  const selectors={output:new StepElement(),'.hx-count':new StepElement(),'.hx-track i':new StepElement(),'[data-forward]':new StepElement(),'[data-back]':new StepElement(),'[data-restart]':new StepElement()};
+  const root=new StepElement();root.dataset={scenarios:decodeScenario(raw),next:decodeScenario(next)}
+  root.querySelector=s=>selectors[s]??null;root.querySelectorAll=()=>buttons;
+  const lab=new StepElement();lab.querySelector=s=>s==='section'?root:null;
+  const doc={createElement:()=>new StepElement(),querySelectorAll:s=>s==='figure.hx'?[lab]:[]};
+  vm.runInNewContext(fs.readFileSync('src/lib/harness.js','utf8'),{document:doc});
+  for(let j=0;j<buttons.length;j++){
+    buttons[j].onclick();assert.equal(buttons[j].attrs['aria-pressed'],'true');
+    assert(selectors['[data-back]'].disabled);
+    for(let step=0;step<scenarios[j][1].length;step++){
+      assert.equal(selectors.output.children.length,step+1);
+      const label=scenarios[j][1][step].split('｜')[0];
+      const latest=selectors.output.children.at(-1).children;
+      assert.equal(latest[0].textContent,label);assert(latest[1].textContent.length>0);
+      if(step+1<scenarios[j][1].length)selectors['[data-forward]'].onclick();
+    }
+    assert(selectors['[data-forward]'].disabled);
+    if(scenarios[j][1].length>1){selectors['[data-back]'].onclick();assert.equal(selectors.output.children.length,scenarios[j][1].length-1)}
+    selectors['[data-restart]'].onclick();assert.equal(selectors.output.children.length,1);
+    fourthPaths++;
+  }
+}
+assert(fourthPaths>=33, '第四课的互动路径缺失');
+console.log(fourthPaths+' Multi-Agent and Persona Scope scenarios passed (mock DOM).');
+
+
+
+const fourthMd=fs.readFileSync('src/notes/lobsterai-06.md','utf8');
+const multiAgentCode=fourthMd.slice(fourthMd.indexOf('\x60mini-multi-agent.mjs\x60')).match(/\x60\x60\x60javascript\n([\s\S]*?)\n\x60\x60\x60/)?.[1];
+assert(multiAgentCode && multiAgentCode.includes('All 15 multi-agent checks passed.'), 'Missing complete Multi-Agent example');
+const multiAgentOutput=execFileSync(process.execPath,['--input-type=module'],{input:multiAgentCode,encoding:'utf8',timeout:20000});
+assert(multiAgentOutput.includes('All 15 multi-agent checks passed.'));
+console.log('All 15 Multi-Agent example checks executed successfully.');

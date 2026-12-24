@@ -105,7 +105,7 @@ assert.deepEqual(lobsterPlan?.map(p => p.title), [
   'Memory、Session、Compaction', 'Scheduler、IM 与 Remote Control',
 ], 'LobsterAI 正式六课计划不可偏离');
 const lobsterLessons = index.filter(n => n.topic === 'lobsterai-practice' && n.lesson > 0).sort((a,b) => a.lesson - b.lesson);
-assert(lobsterLessons.length >= 3 && lobsterLessons.length <= 6, 'LobsterAI 已发布课次有误');
+assert(lobsterLessons.length >= 4 && lobsterLessons.length <= 6, 'LobsterAI 已发布课次有误');
 assert.equal(lobsterLessons[0].href, lobsterLesson);
 assert.equal(lobsterLessons[1].href, lobsterSecond);
 for (let i = 0; i < lobsterPlan.length; i++) {
@@ -157,6 +157,17 @@ assert(lobsterThirdLesson.includes('第 03 课'));
 assert((lobsterThirdLesson.match(/<figure class="hx/g) || []).length >= 23, '第三课缺少架构图或交互演示');
 assert((lobsterThirdLesson.match(/<pre\b/g) || []).length >= 40, '第三课缺少真实源码片段或实战代码');
 for (const marker of ['names(agent).restrictable', 'lobster_enable_tools', 'PROGRESSIVE_TOOL_GROUPS', 'reconcileAgent', 'ctx.tools.restrict', 'isPublicMcpToolAllowed', 'tools/pre-execute', 'ctx.tools.guard', 'evaluateDshToolApproval', 'approval/request', 'approval-evaluate', 'pendingInteractions', 'mini-tool-governance.mjs', 'All 13 governance checks passed.', 'Multi-Agent 与 Persona Scope']) assert(lobsterThirdLesson.includes(marker), '第三课缺少内容 ' + marker);
+
+const lobsterFourth = base + 'notes/lobsterai-06/';
+assert.equal(lobsterLessons[3].href, lobsterFourth);
+assert(lobsterDirectory.indexOf('href="' + lobsterFourth + '"') > lobsterDirectory.indexOf('href="' + lobsterThird + '"'), '第四课目录顺序错误');
+assert(lobsterDirectory.indexOf('href="' + lobsterSupplement + '"') > lobsterDirectory.indexOf('href="' + lobsterFourth + '"'), '补充阅读应在正式第四课之后');
+const lobsterFourthLesson = page('notes/lobsterai-06/', 'agent');
+assert(lobsterFourthLesson.includes('<h1>Multi-Agent 与 Persona Scope</h1>'));
+assert(lobsterFourthLesson.includes('第 04 课'));
+assert((lobsterFourthLesson.match(/<figure class="hx/g) || []).length >= 29, '第四课缺少架构图或交互演示');
+assert((lobsterFourthLesson.match(/<pre\b/g) || []).length >= 60, '第四课缺少真实源码片段或实战代码');
+for (const marker of ['DshHostAgentSpec', 'buildDshHostAgentSpecs', 'resolveSessionContext', 'assembleWorkspacePersona', 'allowedSkillIds', 'resolveCollaborators', 'executeSpecialistDelegation', 'executeSelfSubagent', 'startActivation', 'list_collaborator_agents', 'send_message', 'delegatedChildAgents', 'subagent-binding', 'pendingSubagentResults', 'subagentCatalog', 'mini-multi-agent.mjs', 'All 15 multi-agent checks passed.', 'Memory、Session、Compaction']) assert(lobsterFourthLesson.includes(marker), '第四课缺少内容 ' + marker);
 
 for (const slug of ['cordis-01', 'cordis-02']) {
   assert(!index.some(n => n.slug === slug), '旧 Cordis 笔记仍然公开索引');
