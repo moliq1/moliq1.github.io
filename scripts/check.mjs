@@ -96,6 +96,18 @@ assert(lobsterFirstLesson.includes('<h1>DSH 嵌入与 Cordis Bundle</h1>'));
 assert((lobsterFirstLesson.match(/<figure class="hx/g) || []).length >= 17, 'LobsterAI 第一课缺少原文图示或演示');
 for (const marker of ['hx-lobster-os', 'hx-lobster-compaction', 'hx-lobster-patch', 'data-os', 'data-window', 'data-headroom', 'data-patch="extend"', 'data-yaml']) assert(lobsterFirstLesson.includes(marker), 'LobsterAI 第一课缺少交互演示 ' + marker);
 assert(lobsterFirstLesson.includes('查看参考答案'), 'LobsterAI 第一课缺少动手练习');
+const lobsterSecond = base + 'notes/lobsterai-03/';
+assert(index.some(n => n.href === lobsterSecond && n.series === 'agent' && n.topic === 'lobsterai-practice' && n.lesson === 2), '缺少 LobsterAI 第二课索引');
+assert(lobsterDirectory.indexOf('href="' + lobsterSecond + '"') > lobsterDirectory.indexOf('href="' + lobsterLesson + '"'), 'LobsterAI 第二课目录顺序错误');
+assert(agent.includes('href="' + lobsterSecond + '"'));
+assert(lobsterFirstLesson.includes('rel="next" href="' + lobsterSecond + '"'));
+const lobsterSecondLesson = page('notes/lobsterai-03/', 'agent');
+assert(lobsterSecondLesson.includes('rel="prev" href="' + lobsterLesson + '"'));
+assert(lobsterSecondLesson.includes('<h1>Electron Host 与 DeepSeek Harness 通信机制</h1>'));
+assert((lobsterSecondLesson.match(/<figure class="hx/g) || []).length >= 19, 'LobsterAI 第二课缺少原文图示或演示');
+assert((lobsterSecondLesson.match(/<pre\b/g) || []).length >= 75, 'LobsterAI 第二课缺少原文代码块');
+for (const marker of ['hx-lobster-approval','hx-lobster-mux','data-allow','data-deny','data-stages','data-frames','data-agent="A"','data-agent="B"','87c83fba5bd7ee2711b323f5580934651270f7dc','MiniTypertClient','AsyncFrameQueue','followDshTurn']) assert(lobsterSecondLesson.includes(marker), 'LobsterAI 第二课缺少内容 ' + marker);
+
 for (const slug of ['cordis-01', 'cordis-02']) {
   assert(!index.some(n => n.slug === slug), '旧 Cordis 笔记仍然公开索引');
   const redirect = readFileSync('dist/notes/' + slug + '/index.html', 'utf8');

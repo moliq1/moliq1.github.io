@@ -191,3 +191,94 @@
     render()
   }
 })()
+
+// LobsterAI lesson 2: local approval and multiplexing simulations.
+;(() => {
+  for (const lab of document.querySelectorAll('.hx-lobster-approval')) {
+    const rows = [...lab.querySelectorAll('[data-stages] li')]
+    const status = lab.querySelector('[data-status]')
+    const question = lab.querySelector('[data-question]')
+    const outcome = lab.querySelector('[data-outcome]')
+    const next = lab.querySelector('[data-next]')
+    let stage = 0, decision = ''
+    function render() {
+      status.textContent = stage === 0 ? '等待执行' : stage === 3 ? '等待用户' :
+        stage === 5 ? (decision === 'allow' ? '已执行' : '已拒绝') : '处理中'
+      status.dataset.state = stage === 3 ? 'waiting' : stage === 5 ? decision : 'running'
+      rows.forEach((row, i) => {
+        row.dataset.state = i < stage || stage === 5 ? 'done' : i === stage ? 'current' : 'pending'
+        if (i === stage) row.setAttribute('aria-current', 'step')
+        else row.removeAttribute('aria-current')
+      })
+      rows[5].querySelector('b').textContent = decision === 'deny'
+        ? '拒绝工具，返回相应结果' : '通过检查后执行工具'
+      question.hidden = stage !== 3
+      next.hidden = stage === 3 || stage === 5
+      next.textContent = stage === 0 ? '开始工具调用' : '执行下一步'
+      outcome.textContent = stage === 4
+        ? '已记录用户决定：' + (decision === 'allow' ? '允许一次' : '拒绝') + '；准备将结果返回 DSH。'
+        : stage === 5
+          ? 'Promise 已完成，' + (decision === 'allow' ? '模拟工具执行成功。' : '模拟工具调用被拒绝。')
+          : ''
+      outcome.dataset.state = stage === 5 ? decision : ''
+    }
+    function decide(value) {
+      if (stage !== 3) return
+      decision = value
+      stage = 4
+      render()
+    }
+    lab.querySelector('[data-allow]').addEventListener('click', () => decide('allow'))
+    lab.querySelector('[data-deny]').addEventListener('click', () => decide('deny'))
+    lab.querySelector('[data-reset]').addEventListener('click', () => { stage = 0; decision = ''; render() })
+    next.addEventListener('click', () => { if (stage < 5 && stage !== 3) { stage++; render() } })
+    render()
+  }
+
+  const frames = [
+    { streamId: 'A', value: '读取项目目录' },
+    { streamId: 'B', value: '查询财务报表' },
+    { streamId: 'A', value: '分析 README' },
+    { streamId: 'B', value: '计算 ROIC' },
+    { streamId: 'B', value: '生成研究结果' },
+    { streamId: 'A', value: '生成项目说明' }
+  ]
+  for (const lab of document.querySelectorAll('.hx-lobster-mux')) {
+    const cells = [...lab.querySelectorAll('[data-frames] i')]
+    const progress = lab.querySelector('[data-progress]')
+    const next = lab.querySelector('[data-next]')
+    const activeStreams = new Map(['A', 'B'].map(id => [id, []]))
+    let step = 0
+    function render() {
+      progress.textContent = '已处理 ' + step + ' / ' + frames.length + ' 帧'
+      cells.forEach((cell, i) => {
+        cell.dataset.stream = i < step ? frames[i].streamId : ''
+        cell.dataset.state = i === step ? 'next' : i < step ? 'received' : 'pending'
+        cell.setAttribute('aria-label', '第 ' + (i + 1) + ' 帧，Agent ' + frames[i].streamId
+          + (i < step ? '，已接收' : i === step ? '，下一帧' : '，待接收'))
+      })
+      for (const [id, queue] of activeStreams) {
+        const list = lab.querySelector('[data-agent="' + id + '"]')
+        list.replaceChildren(...(queue.length ? queue : ['等待数据...']).map(value => {
+          const item = document.createElement('li')
+          item.textContent = value
+          return item
+        }))
+      }
+      next.disabled = step === frames.length
+      next.textContent = next.disabled ? '全部数据已接收' : '接收下一帧'
+    }
+    next.addEventListener('click', () => {
+      if (step >= frames.length) return
+      const frame = frames[step++]
+      activeStreams.get(frame.streamId).push(frame.value)
+      render()
+    })
+    lab.querySelector('[data-reset]').addEventListener('click', () => {
+      step = 0
+      for (const queue of activeStreams.values()) queue.length = 0
+      render()
+    })
+    render()
+  }
+})()
