@@ -85,9 +85,13 @@
     if (!article) return;
     const wrap = article.closest('.reading'),
       toc = [...wrap.querySelectorAll('.toc a')];
-    const headings = [...article.querySelectorAll('.prose h2,.prose h3')];
+    const menu = article.querySelector('.reader-menu');
+    const list = menu.querySelector('.toc');
+    const desktop = matchMedia('(width > 1180px)');
+    const headings = [article.querySelector('.article-heading'), ...article.querySelectorAll('.prose h2,.prose h3')];
+    let current = -1;
     const progress = document.querySelector('.reading-progress');
-    function update() {
+    function update(event) {
       const y = document.querySelector('header').offsetHeight + 30;
       let at = headings.reduce((v, h, k) => (h.getBoundingClientRect().top <= y ? k : v), 0);
       const fraction = Math.min(
@@ -95,11 +99,19 @@
         scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight),
       );
       if (fraction >= 0.999) at = headings.length - 1;
+      progress.style.transform = 'scaleX(' + fraction + ')';
+      if (current === at && event?.type === 'scroll') return;
+      current = at;
       toc.forEach((a, i) => {
         if (i === at) a.setAttribute('aria-current', 'location');
         else a.removeAttribute('aria-current');
       });
-      progress.style.transform = 'scaleX(' + fraction + ')';
+      if (menu.open && toc[at]) {
+        const item = toc[at].getBoundingClientRect();
+        const bounds = list.getBoundingClientRect();
+        if (item.top < bounds.top || item.bottom > bounds.bottom)
+          list.scrollTop += item.top - bounds.top - bounds.height / 2;
+      }
     }
     const clean = new AbortController();
     release = () => clean.abort();
@@ -107,8 +119,14 @@
       window.addEventListener(name, update, { passive: true, signal: clean.signal });
     article.addEventListener('toggle', update, { capture: true, signal: clean.signal });
     for (const el of article.querySelectorAll('[data-lab]')) lab(el);
+    const syncLayout = () => { menu.open = desktop.matches; };
+    desktop.addEventListener('change', syncLayout, { signal: clean.signal });
+    syncLayout();
     update();
-    const menu = article.querySelector('.reader-menu');
+    document.addEventListener('click', e => {
+      if (!desktop.matches && (!menu.contains(e.target) || e.target.closest('.toc a')))
+        menu.open = false;
+    }, { signal: clean.signal });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && menu.open) {
         menu.open = false;

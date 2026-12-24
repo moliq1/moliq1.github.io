@@ -15,7 +15,7 @@ function page(path, section) {
   const html = readFileSync('dist/' + path + 'index.html', 'utf8');
   checkPaths(html);
   assert(!/<time\b/i.test(html), '文章日期不应出现在页面 ' + path);
-  assert(!/纳米\s*AI|namiai\.tech|NamiDSH|aa1143/i.test(html), '公开页面包含旧课程品牌标识 ' + path);
+  assert(!/纳米\s*AI|nami(?:ai\.tech|dsh)|aa1143/i.test(html), '公开页面包含旧课程品牌标识 ' + path);
   assert(!/mo[ -]notes|mo\.svg|class="brand"/i.test(html), '旧站名或图标仍在页面 ' + path);
   assert(html.includes('href="' + base + 'topics/"'), '缺少系列总览');
   assert(!html.includes('data-nav="archive"'), '顶部仍有笔记归档');
@@ -139,7 +139,7 @@ for (const entry of index) {
   assert.equal(back?.[1], parent.href, '上级目录链接错误 ' + entry.slug);
   assert(back[2].includes(parent.name) && back[2].includes(entry.topic ? '返回专题目录' : '返回系列目录'));
   assert(!back[2].includes('导读') && !/第 \d+ 课/.test(back[2]), '返回链接不应包含当前课次');
-  assert(reader?.includes('aria-label="本页目录"') && !/阅读设置|data-size|mo-size|约 [0-9]+ 分钟/.test(detail));
+  assert(reader?.includes('aria-label="本页大纲"') && !/阅读设置|data-size|mo-size|约 [0-9]+ 分钟/.test(detail));
   if (entry.slug === 'cordis-quickstart') assert(detail.includes('rel="next" href="' + lessons[0].href + '"'));
   if (entry.slug === 'harness-01') assert(detail.includes('rel="prev" href="' + quickstart + '"'));
   const pager = detail.match(/<nav class="end-nav"[^>]*>(.*?)<\/nav>/s)?.[1] ?? '';

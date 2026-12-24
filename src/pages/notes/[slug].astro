@@ -28,13 +28,14 @@ const lessonLabel = note.lesson === 0 ? '导读' : note.lesson ? '第 ' + number
   <div class="reading-progress" aria-hidden="true"></div>
   <div class="wrap reading">
     <article data-slug={note.slug}>
-      <header class="article-heading">
+      <header class="article-heading" id="article-title">
         <div class="article-meta">
           <ParentLink parent={parent} kind={course ? '专题' : '系列'} />
           <details class="reader-menu">
-            <summary><Icon name="list" size={16} />目录</summary>
-            <nav class="toc" aria-label="本页目录">
-              {headings.map(h => <a class:list={{ indent: h.depth === 3 }} href={'#' + h.slug}>{h.text}</a>)}
+            <summary><Icon name="list" size={16} /><span>大纲</span><Icon name="close" size={18} /></summary>
+            <nav class="toc" aria-label="本页大纲">
+              <a class="toc-title" href="#article-title" title={note.title}>{note.title}</a>
+              {headings.map(h => <a class:list={{ indent: h.depth === 3 }} title={h.text} href={'#' + h.slug}>{h.text}</a>)}
             </nav>
           </details>
         </div>
