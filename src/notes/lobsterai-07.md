@@ -10,6 +10,8 @@ tags: [LobsterAI, DeepSeek Harness, Cordis, Memory, Session, Compaction]
 draft: false
 ---
 
+**[本课实战源码](https://github.com/moliq1/MoliDSH/tree/main/LobsterAI/lesson-05/)** · [mini-session-memory.mjs](https://github.com/moliq1/MoliDSH/blob/main/LobsterAI/lesson-05/mini-session-memory.mjs)
+
 [第四课](/notes/lobsterai-06/)里，主 Agent 把代码审查交给了开发专家。专家读了几十个文件，运行了测试，还剩一个失败用例。你合上电脑。第二天打开原来的对话，只输入两个字，“继续”。
 
 开发专家要从哪里知道昨天测到了哪一步？如果换一个新会话，它还记得这个仓库用 pnpm 吗？如果昨天的日志已经占满了模型窗口，连“继续”都放不进去，又怎么办？

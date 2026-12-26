@@ -10,6 +10,8 @@ tags: [LobsterAI, DeepSeek Harness, Cordis, MCP, Tool Calling, Approval]
 draft: false
 ---
 
+**[本课实战源码](https://github.com/moliq1/MoliDSH/tree/main/LobsterAI/lesson-03/)** · [mini-tool-governance.mjs](https://github.com/moliq1/MoliDSH/blob/main/LobsterAI/lesson-03/mini-tool-governance.mjs)
+
 在[第一课](/notes/lobsterai-02/)中，我们学习了 LobsterAI 如何将 DeepSeek Harness（以下简称 DSH）嵌入自己的产品，并通过 Cordis Bundle 裁剪和扩展它。在[第二课](/notes/lobsterai-04/)中，我们已经知道如何接管模型能力，以及如何把 Electron 的宿主能力注册为 DSH 的工具。
 
 现在假设我们已经完成了一个支持内置浏览器、Word、Excel、PPT、桌面控制、文件管理、本地 Shell、自定义 MCP Server 的 Agent。

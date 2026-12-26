@@ -10,6 +10,8 @@ tags: [LobsterAI, DeepSeek Harness, Cordis, Scheduler, IM, Remote Control]
 draft: false
 ---
 
+**[本课实战源码](https://github.com/moliq1/MoliDSH/tree/main/LobsterAI/lesson-06/)** · [mini-always-on.mjs](https://github.com/moliq1/MoliDSH/blob/main/LobsterAI/lesson-06/mini-always-on.mjs)
+
 [第五课](/notes/lobsterai-07/)结束时，开发专家已经知道昨天的 retry.test.ts 为什么失败。今天，你在项目群里发了一条消息。
 
 > 每周一到周五早上八点，读取这个项目最新一次测试报告。告诉我哪些用例失败了，把结果发回这个群。只读报告，不改代码。如果没有新报告，写明缺少数据。

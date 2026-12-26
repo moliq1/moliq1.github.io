@@ -10,6 +10,8 @@ tags: [LobsterAI, DeepSeek Harness, Cordis, Multi-Agent, Persona, Subagent]
 draft: false
 ---
 
+**[本课实战源码](https://github.com/moliq1/MoliDSH/tree/main/LobsterAI/lesson-04/)** · [mini-multi-agent.mjs](https://github.com/moliq1/MoliDSH/blob/main/LobsterAI/lesson-04/mini-multi-agent.mjs)
+
 [第一课](/notes/lobsterai-02/)讲了如何将 DSH 变成自己的产品；[第二课](/notes/lobsterai-04/)讲了如何接管模型与原生工具能力；[第三课](/notes/lobsterai-05/)讲了大量工具的披露与执行权限。
 
 现在，假设我们的 AI 助手里已经有三个独立的 Agent：一个软件开发专家、一个资料研究专家、一个文档编辑专家。每个 Agent 可以配置自己的 System Prompt、Skill、工作目录和模型。

@@ -10,6 +10,10 @@ tags: [LobsterAI, DeepSeek Harness, Cordis, Agent, 工程实践]
 draft: false
 ---
 
+**[本课实战源码](https://github.com/moliq1/MoliDSH/tree/main/LobsterAI/lesson-01/)** · [mini-bundle.mjs](https://github.com/moliq1/MoliDSH/blob/main/LobsterAI/lesson-01/mini-bundle.mjs)
+
+仓库保留了本课的两份补丁，并补充了一个可离线运行的插件装配示例。它只模拟本课用到的配置规则。
+
 这一课适合接在之前学习的 DeepSeek Harness（以下简称 DSH）和 Cordis 后面。
 
 之前我们学习的是一个 Agent Harness 内部如何运行；现在我们换一个角度，看看**如何将一个已经实现好的 Harness 嵌入自己的产品，并在不重写整个 Harness 的情况下，对其进行深度定制。**

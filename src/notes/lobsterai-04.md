@@ -10,6 +10,8 @@ tags: [LobsterAI, DeepSeek Harness, Cordis, LLM, Model Bridge, Ollama, 工程实
 draft: false
 ---
 
+**[本课实战源码](https://github.com/moliq1/MoliDSH/tree/main/LobsterAI/lesson-02/)** · [mini-model-bridge.mjs](https://github.com/moliq1/MoliDSH/blob/main/LobsterAI/lesson-02/mini-model-bridge.mjs) · [mini-host-tools.mjs](https://github.com/moliq1/MoliDSH/blob/main/LobsterAI/lesson-02/mini-host-tools.mjs)
+
 第一课与[通信机制补充阅读](/notes/lobsterai-03/)中，我们站在产品开发者的角度，理解了 LobsterAI 如何通过 Cordis Bundle 嵌入、裁剪和扩展 DeepSeek Harness（以下简称 DSH），以及 Electron Host 如何与独立的 DSH 进程通信。
 
 正式第二课按照原计划分为两部分：**Model Bridge（模型接入）与 Host Tools（宿主工具接入）**。前半部分保留完整的模型接入讲解，后半部分从真实源码补完宿主能力的注册、执行与生命周期。
